@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  averageStats, buildDataset, extractMatchTeamStats, extractStatItems, parseStatValue, writeDatasetAtomic,
+  averageStats, buildDataset, extractMatchTeamStats, extractShots, extractStatItems, parseStatValue, shotsDiagnostics, writeDatasetAtomic,
 } from './fetch-matches.mjs';
 
 const A = { id: 't_A', name: 'Alpha FC' };
@@ -380,4 +380,55 @@ test('défauts run 5 : fenêtre 10 jours', async () => {
   });
   assert.equal(upcomingCalls.length, 10);
   assert.equal(dataset.matches.length, 1);
+});
+
+// Diagnostic run 7 : étiquettes de période /shots inconnues en réel,
+// dédoublonnage par clé composite équipe+minute+coordonnées+xG,
+// quelle que soit la période qui répète le tir.
+test('dédoublonnage composite : même tir répété sous périodes/ids différents compté une fois', () => {
+  const base = shot('t_A', 'FromCorner', 0.2, true, true, 'AttemptSaved');
+  const repeatOtherPeriod = { ...base, id: 's_autre_id' }; // même équipe/minute/x/y/xG
+  const distinctXg = { ...base, id: 's_distinct_xg', expected_goals: 0.21 };
+  const distinctMinute = { ...base, id: 's_distinct_min', minute: 11 };
+  const distinctCoords = { ...base, id: 's_distinct_xy', x: 96 };
+  const otherTeam = { ...base, id: 's_autre_equipe', team_id: 't_C' };
+  const shotsData = { periods: [
+    { period: 'ÉtiquetteInconnue1', shots: [base, distinctXg] },
+    { period: 'ÉtiquetteInconnue2', shots: [repeatOtherPeriod, distinctMinute, distinctCoords, otherTeam] },
+  ] };
+  const deduped = extractShots(shotsData);
+  assert.equal(deduped.length, 5); // répétition composite retirée, distincts gardés
+  const out = extractMatchTeamStats(played1, { statsData: null, shotsData, advancedData: null });
+  assert.equal(out.t_A.shotsOnTargetFor, 4); // pas 5 : doublon retiré avant cadrés
+  assert.equal(out.t_A.shotsInBox, 4);
+  assert.equal(out.t_A.setPieceXgFor, 0.2 + 0.21 + 0.2 + 0.2); // xG CPA sans doublon
+});
+
+test('shotsDiagnostics : étiquettes périodes et event_type, comptages seulement', () => {
+  const base = shot('t_A', 'RegularPlay', 0.2, true, true, 'AttemptSaved');
+  const shotsData = { periods: [
+    { period: 'Foo', shots: [base, shot('t_C', 'RegularPlay', 0.1, false, false, 'Miss')] },
+    { period: 'Bar', shots: [{ ...base, id: 's_repete' }, { team_id: 't_A', minute: 3, x: 90, y: 30, expected_goals: 0.05 }] },
+  ] };
+  const d = shotsDiagnostics(shotsData);
+  assert.deepEqual(d.periodCounts, { Foo: { periods: 1, shots: 2 }, Bar: { periods: 1, shots: 2 } });
+  assert.equal(d.rawShots, 4);
+  assert.equal(d.dedupedShots, 3);
+  assert.equal(d.eventTypesRaw.AttemptSaved, 2);
+  assert.equal(d.eventTypesDeduped.AttemptSaved, 1);
+  assert.equal(d.eventTypesRaw['(absent)'], 1);
+});
+
+test('buildDataset journalise le diagnostic tirs (comptages seulement)', async () => {
+  const lines = [];
+  await buildDataset({
+    fetchJson: mockFetchJson, startDate: '2027-01-02', days: 1, historyDays: 10,
+    now: new Date('2027-01-02T12:00:00Z'), log: (m) => lines.push(m),
+  });
+  const diagLines = lines.filter((l) => l.startsWith('[diagnostic tirs]'));
+  assert.equal(diagLines.length, 4);
+  assert.match(diagLines[0], /FirstHalf \(2 période\(s\), 6 tirs\)/);
+  assert.match(diagLines[1], /tirs bruts=6, après dédoublonnage composite=6/);
+  assert.match(diagLines[2], /event_type brut :/);
+  assert.match(diagLines[3], /event_type dédoublonné :/);
 });

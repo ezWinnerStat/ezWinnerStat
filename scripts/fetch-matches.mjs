@@ -147,28 +147,78 @@ export function extractStatItems(statsData) {
 
 
 /**
- * Tirs /shots du match entier, périodes dédupliquées (run 5) : période
- * totale seule si présente, sinon somme des deux mi-temps uniquement.
- * Sans ça, total + mi-temps doublent tirs cadrés, tirs surface et xG CPA.
- * Dédoublonnage par id de tir en ceinture de sécurité.
+ * Clé composite d'un tir : équipe + minute + coordonnées + xG.
+ * Diagnostic run 7 : les étiquettes de période réelles de /shots sont
+ * inconnues (le dédoublonnage par période du run 5 n'a rien changé aux
+ * tirs cadrés, médiane toujours ~8), donc on dédoublonne le tir lui-même,
+ * quelle que soit la période qui le répète (total, mi-temps, autre).
+ * Composantes absentes → repli sur l'id, sinon tir gardé tel quel :
+ * jamais d'effondrement de tirs distincts sur une clé incomplète.
+ */
+const shotCompositeKey = (shot) => {
+  const minute = shot?.minute ?? shot?.time ?? shot?.minute_second ?? null;
+  const x = shot?.x ?? shot?.shot_x ?? shot?.location?.x ?? null;
+  const y = shot?.y ?? shot?.shot_y ?? shot?.location?.y ?? null;
+  const xg = shot?.expected_goals ?? shot?.xg ?? null;
+  if (!shot?.team_id || !isNum(minute) || !isNum(x) || !isNum(y) || !isNum(xg)) return null;
+  const n = (v) => Math.round(v * 10000) / 10000;
+  return `${shot.team_id}|${n(minute)}|${n(x)}|${n(y)}|${n(xg)}`;
+};
+
+/**
+ * Tirs /shots du match entier, dédoublonnés par clé composite
+ * (équipe+minute+coordonnées+xG) et par id, toutes périodes confondues.
+ * Appliqué avant tirs cadrés, tirs surface et xG CPA.
  */
 export function extractShots(shotsData) {
   const periods = Array.isArray(shotsData?.periods) ? shotsData.periods : [];
-  const full = periods.find(isFullPeriod);
-  const halves = periods.filter(isHalfPeriod);
-  const chosen = full ? [full] : halves.length ? halves : periods;
   const seen = new Set();
   const shots = [];
-  for (const period of chosen) {
+  for (const period of periods) {
     for (const shot of Array.isArray(period.shots) ? period.shots : []) {
-      if (shot?.id) {
-        if (seen.has(shot.id)) continue;
-        seen.add(shot.id);
-      }
+      const keys = [shotCompositeKey(shot), shot?.id ? `id:${shot.id}` : null].filter(Boolean);
+      if (keys.some((k) => seen.has(k))) continue;
+      for (const k of keys) seen.add(k);
       shots.push(shot);
     }
   }
   return shots;
+}
+
+const diagLabel = (v) => {
+  const s = String(v ?? '').trim().slice(0, 40).replace(/[^\p{L}\p{N} _\-/.()+]/gu, '?');
+  return s || '(absent)';
+};
+
+/**
+ * Diagnostic /shots, comptages seulement (aucun id, aucun nom) :
+ * étiquettes de période brutes et distribution event_type avant/après
+ * dédoublonnage composite. Journalisé dans le workflow pour le run 7.
+ */
+export function shotsDiagnostics(shotsData) {
+  const periods = Array.isArray(shotsData?.periods) ? shotsData.periods : [];
+  const periodCounts = {};
+  const eventTypesRaw = {};
+  let rawShots = 0;
+  for (const period of periods) {
+    const label = diagLabel(period?.period);
+    const list = Array.isArray(period.shots) ? period.shots : [];
+    periodCounts[label] ??= { periods: 0, shots: 0 };
+    periodCounts[label].periods += 1;
+    periodCounts[label].shots += list.length;
+    rawShots += list.length;
+    for (const shot of list) {
+      const type = diagLabel(shot?.event_type);
+      eventTypesRaw[type] = (eventTypesRaw[type] ?? 0) + 1;
+    }
+  }
+  const deduped = extractShots(shotsData);
+  const eventTypesDeduped = {};
+  for (const shot of deduped) {
+    const type = diagLabel(shot?.event_type);
+    eventTypesDeduped[type] = (eventTypesDeduped[type] ?? 0) + 1;
+  }
+  return { periodCounts, eventTypesRaw, eventTypesDeduped, rawShots, dedupedShots: deduped.length };
 }
 
 const pct = (v) => (isNum(v) ? (v <= 1 ? v * 100 : v) : null);
@@ -466,6 +516,12 @@ export async function buildDataset({
   for (const team of teamsById.values()) for (const m of team.history) historyMatches.set(m.id, m);
   log(`${historyMatches.size} match(s) d'historique à détailler.`);
   const details = new Map();
+  // Diagnostic tirs (run 7) : comptages seulement, journalisés dans le
+  // workflow — étiquettes de période /shots et distribution event_type.
+  const diag = { periodCounts: {}, eventTypesRaw: {}, eventTypesDeduped: {}, rawShots: 0, dedupedShots: 0 };
+  const mergeCounts = (target, source) => {
+    for (const [k, v] of Object.entries(source)) target[k] = (target[k] ?? 0) + v;
+  };
   await mapLimit([...historyMatches.values()], 4, async (m) => {
     const [statsData, shotsData, advancedData] = await Promise.all([
       fetchJson(`/matches/${m.id}/stats`),
@@ -476,8 +532,26 @@ export async function buildDataset({
         throw e;
       }),
     ]);
+    const d = shotsDiagnostics(shotsData);
+    for (const [label, c] of Object.entries(d.periodCounts)) {
+      diag.periodCounts[label] ??= { periods: 0, shots: 0 };
+      diag.periodCounts[label].periods += c.periods;
+      diag.periodCounts[label].shots += c.shots;
+    }
+    mergeCounts(diag.eventTypesRaw, d.eventTypesRaw);
+    mergeCounts(diag.eventTypesDeduped, d.eventTypesDeduped);
+    diag.rawShots += d.rawShots;
+    diag.dedupedShots += d.dedupedShots;
     details.set(m.id, extractMatchTeamStats(m, { statsData, shotsData, advancedData }));
   });
+  const fmtCounts = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${k}=${v}`).join(', ') || '(aucun)';
+  log(`[diagnostic tirs] périodes /shots : ${Object.entries(diag.periodCounts)
+    .sort((a, b) => b[1].shots - a[1].shots)
+    .map(([label, c]) => `${label} (${c.periods} période(s), ${c.shots} tirs)`).join(', ') || '(aucune)'}`);
+  log(`[diagnostic tirs] tirs bruts=${diag.rawShots}, après dédoublonnage composite=${diag.dedupedShots}`);
+  log(`[diagnostic tirs] event_type brut : ${fmtCounts(diag.eventTypesRaw)}`);
+  log(`[diagnostic tirs] event_type dédoublonné : ${fmtCounts(diag.eventTypesDeduped)}`);
 
   // 4. Équipes : moyennes, forme, nombre réel de matchs.
   const teams = [...teamsById.values()].map((team) => {
