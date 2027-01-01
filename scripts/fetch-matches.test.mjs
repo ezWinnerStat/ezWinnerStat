@@ -233,7 +233,7 @@ test('buildDataset : coups d’envoi passés filtrés, ligue majeure prioritaire
   assert.equal(dataset.matches[0].id, 'm_major'); // passé exclu, majeure avant mineure
 });
 
-test('ligues majeures nom+pays : Premier League égyptienne exclue, LaLiga prioritaire', async () => {
+test('ligues majeures nom+pays : Premier League égyptienne non prioritaire, LaLiga prioritaire', async () => {
   const egypt = { ...upcoming, id: 'm_egypt', league: { id: 'l_eg', name: 'Premier League', country: 'Egypt' }, time_utc: '2027-01-02T15:00:00Z' };
   const egyptNamed = { ...upcoming, id: 'm_egypt2', league: { id: 'l_eg2', name: 'Egyptian Premier League' }, time_utc: '2027-01-02T16:00:00Z' };
   const laliga = { ...upcoming, id: 'm_laliga', league: { id: 'l_es', name: 'La Liga', country: { name: 'Spain' } }, time_utc: '2027-01-02T21:00:00Z' };
@@ -269,7 +269,7 @@ test('plafond équilibré : LaLiga, Bundesliga, Ligue 1, Europe gardent leur pla
   for (const id of ['es1', 'de1', 'fr1', 'eu1']) assert.ok(ids.includes(id), `${id} présent`);
 });
 
-test('Europe uniquement : Égypte, Saudi, A-League, Israël exclus même en remplissage', async () => {
+test('tous championnats : hors Europe acceptés après majeures, pays affiché si ambigu', async () => {
   const mk = (id, name, country, hour) => ({
     ...upcoming, id, league: { id: `l_${id}`, name, country },
     time_utc: `2027-01-02T${String(hour).padStart(2, '0')}:00:00Z`,
@@ -286,5 +286,17 @@ test('Europe uniquement : Égypte, Saudi, A-League, Israël exclus même en remp
     startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 40,
     now: new Date('2027-01-02T12:00:00Z'),
   });
-  assert.deepEqual(dataset.matches.map((m) => m.id), ['fr9']);
+  // Majeure européenne d'abord dans la sélection, puis autres ligues
+  // mondiales chronologiquement ; affichage final trié par coup d'envoi.
+  assert.deepEqual(dataset.matches.map((m) => m.id), ['eg1', 'sa1', 'au1', 'il1', 'fr9']);
+  assert.equal(dataset.matches.find((m) => m.id === 'eg1').league, 'Premier League (Egypt)');
+  // Avec un plafond serré, la majeure européenne passe avant les autres.
+  const capped = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: mixed })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 2,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.deepEqual(capped.matches.map((m) => m.id), ['eg1', 'fr9']);
 });
