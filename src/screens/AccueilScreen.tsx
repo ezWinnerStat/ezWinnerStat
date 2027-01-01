@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { Match, Team } from '../types';
 import { DemoBadge } from '../components/ui';
+import '../components/effets.css';
 
 export interface MatchResume {
   id: string;
@@ -69,7 +70,7 @@ export default function AccueilScreen({ teams, matches, go }: Props) {
       {next && (
         <button type="button" onClick={() => onOpen(next.id)}
           aria-label={`Analyser ${next.home} contre ${next.away}`}
-          className={`${glass} w-full rounded-[28px] p-6 text-left`}>
+          className={`${glass} presse entree courbe w-full rounded-[28px] p-6 text-left`}>
           <span className="block text-sm text-white/60">{next.league}, {next.kickoff}</span>
           <span className="mt-4 block text-3xl font-bold leading-tight">{next.home}</span>
           <span className="block text-lg text-white/50">contre</span>
@@ -81,12 +82,12 @@ export default function AccueilScreen({ teams, matches, go }: Props) {
       )}
 
       {others.length > 0 && (
-        <ul className={`${glass} mt-4 divide-y divide-white/10 rounded-3xl px-4`}>
+        <ul className={`${glass} entree courbe mt-4 divide-y divide-white/10 rounded-3xl px-4`}>
           {others.map((m) => (
             <li key={m.id}>
               <button type="button" onClick={() => onOpen(m.id)}
                 aria-label={`Analyser ${m.home} contre ${m.away}`}
-                className="min-h-[64px] w-full py-3 text-left">
+                className="presse min-h-[64px] w-full py-3 text-left">
                 <span className="block font-semibold">{m.home} – {m.away}</span>
                 <span className="block text-xs text-white/55">{m.league}, {m.kickoff}</span>
               </button>

@@ -2,6 +2,7 @@
 // verre translucide, pages balayées horizontalement (scroll-snap natif),
 // barre d'onglets synchronisée avec le balayage et avec la route #/.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import './effets.css';
 
 export interface Page {
   id: string;
@@ -85,7 +86,7 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
             type="button"
             onClick={() => { setActive(i); goTo(i); onPageChange(i); }}
             aria-current={i === active ? 'page' : undefined}
-            className={`flex min-h-[52px] min-w-[44px] flex-1 flex-col items-center justify-center rounded-full text-[11px] font-semibold transition-colors motion-reduce:transition-none ${
+            className={`presse flex min-h-[52px] min-w-[44px] flex-1 flex-col items-center justify-center rounded-full text-[11px] font-semibold ${
               i === active ? 'bg-white/20 text-white' : 'text-white/55'
             }`}
           >
@@ -99,5 +100,5 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
 }
 
 export function GlassCard({ children }: { children: ReactNode }) {
-  return <div className={`${glass} mb-3 rounded-3xl p-4`}>{children}</div>;
+  return <div className={`${glass} entree courbe mb-3 rounded-3xl p-4`}>{children}</div>;
 }

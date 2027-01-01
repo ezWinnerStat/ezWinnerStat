@@ -1,0 +1,19 @@
+/* Pression, entrée en douceur et courbes. */
+.presse {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .2s, background-color .2s;
+}
+.presse:active { transform: scale(.96); opacity: .85; transition-duration: .08s; }
+
+.entree { animation: entree .45s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes entree { from { opacity: 0; transform: translateY(14px); } }
+
+/* Courbe continue là où le navigateur la gère ; sinon coins arrondis normaux. */
+.courbe { corner-shape: squircle; }
+
+@media (prefers-reduced-motion: reduce) {
+  .presse { transition: none; }
+  .presse:active { transform: none; }
+  .entree { animation: none; }
+}
