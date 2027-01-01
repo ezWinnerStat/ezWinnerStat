@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": "PitchAPI",
-  "updatedAt": "2027-01-01T22:56:03.255Z",
+  "updatedAt": "2027-01-01T23:29:30.575Z",
   "teams": [
     {
       "id": "t_3hHFSY",
@@ -3537,11 +3537,11 @@
       "color": "#3a3a3c",
       "stats": {
         "xgFor": 1.39,
-        "xgAgainst": 1.732,
+        "xgAgainst": 1.726,
         "bigChancesFor": 1.8,
         "bigChancesAgainst": 2.8,
         "shotsOnTargetFor": 10.2,
-        "shotsOnTargetAgainst": 10.4,
+        "shotsOnTargetAgainst": 10.2,
         "shotsInBox": 9.6,
         "touchesInBox": 12.6,
         "ppda": 12.16,
@@ -3618,13 +3618,13 @@
       "league": "League One",
       "color": "#3a3a3c",
       "stats": {
-        "xgFor": 1.266,
+        "xgFor": 1.26,
         "xgAgainst": 1.352,
         "bigChancesFor": 1.8,
         "bigChancesAgainst": 1.4,
-        "shotsOnTargetFor": 9.2,
+        "shotsOnTargetFor": 9,
         "shotsOnTargetAgainst": 10.6,
-        "shotsInBox": 9.2,
+        "shotsInBox": 9,
         "touchesInBox": 8,
         "ppda": 9.75,
         "fieldTilt": 46.34,
