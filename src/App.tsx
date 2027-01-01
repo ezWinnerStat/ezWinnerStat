@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Match, Team } from './types';
 import { statsService } from './services/statsService';
 import Home from './screens/Home';
+import AccueilScreen from './screens/AccueilScreen';
 import MatchScreen from './screens/MatchScreen';
 import TeamScreen from './screens/TeamScreen';
 import Favorites from './screens/Favorites';
@@ -134,7 +135,7 @@ export default function App() {
                   ⬇️ Installer ezWinnerStat sur ton téléphone
                 </button>
               )}
-              <Home teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />
+              <AccueilScreen teams={teams} matches={matches} go={go} />
             </> },
             { id: 'favoris', title: 'Favoris', icon: '★', content:
               <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} /> },
