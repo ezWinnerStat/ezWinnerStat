@@ -1,0 +1,108 @@
+// Coquille de l'app : navigation (onglets bas mobile, barre latérale ordinateur),
+// routage par hash (compatible GitHub Pages), favoris et réglages persistés.
+import { useCallback, useEffect, useState } from 'react';
+import type { Match, Team } from './types';
+import { statsService } from './services/statsService';
+import Home from './screens/Home';
+import MatchScreen from './screens/MatchScreen';
+import TeamScreen from './screens/TeamScreen';
+import Favorites from './screens/Favorites';
+import Settings, { type TextSize, type Theme } from './screens/Settings';
+
+function useLocalStorage<T>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as T) : initial;
+    } catch { return initial; }
+  });
+  const set = useCallback((v: T) => {
+    setValue(v);
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* stockage plein : on garde l'état en mémoire */ }
+  }, [key]);
+  return [value, set] as const;
+}
+
+const TABS = [
+  { hash: '#/', label: 'Accueil', icon: '🏠' },
+  { hash: '#/favoris', label: 'Favoris', icon: '★' },
+  { hash: '#/reglages', label: 'Réglages', icon: '⚙️' },
+];
+
+export default function App() {
+  const [route, setRoute] = useState(() => window.location.hash || '#/');
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [favorites, setFavorites] = useLocalStorage<string[]>('ezwinnerstat:favoris', []);
+  const [theme, setTheme] = useLocalStorage<Theme>('ezwinnerstat:theme', 'sombre');
+  const [textSize, setTextSize] = useLocalStorage<TextSize>('ezwinnerstat:texte', 'normal');
+
+  useEffect(() => {
+    const onHash = () => { setRoute(window.location.hash || '#/'); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    statsService.getTeams().then(setTeams);
+    statsService.getUpcomingMatches().then(setMatches);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('light', theme === 'clair');
+    document.documentElement.style.fontSize = textSize === 'petit' ? '15px' : textSize === 'grand' ? '18px' : '16px';
+  }, [theme, textSize]);
+
+  const go = useCallback((hash: string) => { window.location.hash = hash; }, []);
+  const toggleFavorite = useCallback((id: string) => {
+    setFavorites(favorites.includes(id) ? favorites.filter((f) => f !== id) : [...favorites, id]);
+  }, [favorites, setFavorites]);
+
+  const matchId = route.match(/^#\/match\/(.+)$/)?.[1];
+  const teamId = route.match(/^#\/equipe\/(.+)$/)?.[1];
+  const match = matches.find((m) => m.id === matchId);
+  const team = teams.find((t) => t.id === teamId);
+  const activeTab = route.startsWith('#/favoris') ? '#/favoris' : route.startsWith('#/reglages') ? '#/reglages' : '#/';
+
+  let screen;
+  if (matchId && match) {
+    const home = teams.find((t) => t.id === match.homeId)!;
+    const away = teams.find((t) => t.id === match.awayId)!;
+    screen = <MatchScreen match={match} home={home} away={away} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  } else if (teamId && team) {
+    screen = <TeamScreen team={team} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  } else if (route.startsWith('#/favoris')) {
+    screen = <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  } else if (route.startsWith('#/reglages')) {
+    screen = <Settings theme={theme} setTheme={setTheme} textSize={textSize} setTextSize={setTextSize} isDemo={statsService.isDemo} />;
+  } else {
+    screen = <Home teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  }
+
+  const navButton = (tab: (typeof TABS)[number], vertical: boolean) => (
+    <button key={tab.hash} type="button" onClick={() => go(tab.hash)} aria-current={activeTab === tab.hash ? 'page' : undefined}
+      className={`tap flex items-center gap-2 rounded-2xl px-4 py-2.5 font-bold ${vertical ? 'w-full' : 'flex-1 flex-col gap-0.5 py-2 text-xs'}`}
+      style={activeTab === tab.hash
+        ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
+        : { color: 'var(--muted)' }}>
+      <span aria-hidden className={vertical ? 'text-lg' : 'text-xl'}>{tab.icon}</span>{tab.label}
+    </button>
+  );
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-6xl">
+      {/* Ordinateur : barre latérale */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 p-4 md:flex">
+        <p className="mb-4 px-2 text-xl font-extrabold">ezWinner<span style={{ color: 'var(--accent)' }}>Stat</span></p>
+        {TABS.map((t) => navButton(t, true))}
+      </aside>
+
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-10">{screen}</main>
+
+      {/* Mobile : barre d'onglets en bas, effet verre */}
+      <nav className="glass glass-strong fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">
+        {TABS.map((t) => navButton(t, false))}
+      </nav>
+    </div>
+  );
+}

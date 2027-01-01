@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+/* Thème ezWinnerStat — très sombre brillant, inspiré iOS, une couleur d'accent.
+   Choix Dawells 2027-01-01 : noir profond + néon blanc, monochrome noir et blanc, jamais mat ni éclairci. */
+:root {
+  --bg: #060606;
+  --bg-deep: #010204;
+  --bg-glow: rgba(255, 255, 255, 0.14);
+  --bg-glow-2: rgba(255, 255, 255, 0.07);
+  --text: #ffffff;
+  --muted: #b8b8b8;
+  --glass: rgba(22, 22, 22, 0.55);
+  --glass-strong: rgba(42, 42, 42, 0.62);
+  --border: rgba(255, 255, 255, 0.32);
+  --accent: #ffffff;
+  --on-accent: #000000;
+  --accent-soft: rgba(255, 255, 255, 0.28);
+  --track: rgba(255, 255, 255, 0.13);
+  --good: #30d158;
+  --bad: #ff453a;
+  --draw: #8a8a8a;
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.8), 0 0 22px rgba(255, 255, 255, 0.10);
+}
+
+/* Thème clair (réglages) : mêmes rôles, valeurs inversées. */
+.light {
+  --bg: #eef2f8;
+  --bg-deep: #dfe8f5;
+  --bg-glow: #c9dcff;
+  --bg-glow-2: #c4ecef;
+  --text: #101828;
+  --muted: #43536b;
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-strong: rgba(255, 255, 255, 0.85);
+  --border: rgba(16, 24, 40, 0.14);
+  --accent: #111111;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.10);
+  --track: rgba(16, 24, 40, 0.12);
+  --shadow: 0 10px 28px rgba(16, 24, 40, 0.12);
+}
+
+html, body { overflow-x: hidden; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1000px 560px at 85% -10%, var(--bg-glow), transparent 62%),
+    radial-gradient(820px 520px at -15% 30%, var(--bg-glow-2), transparent 58%),
+    radial-gradient(900px 700px at 50% 115%, var(--bg-glow), transparent 65%),
+    linear-gradient(165deg, var(--bg) 0%, var(--bg-deep) 100%);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background 250ms ease, color 250ms ease;
+}
+
+/* Panneau verre translucide : flou, reflet haut, bord visible, ombre douce. */
+.glass {
+  background: linear-gradient(160deg, var(--glass-strong), var(--glass) 55%);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px) saturate(1.7);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+}
+.glass-strong { background: linear-gradient(160deg, var(--glass-strong), var(--glass-strong)); }
+
+/* Barres de stats : accent lumineux avec halo doux. */
+.bar-fill { box-shadow: 0 0 14px var(--accent-soft), 0 0 4px var(--accent); }
+
+.tap { transition: transform 200ms ease, background 200ms ease, opacity 200ms ease; }
+.tap:active { transform: scale(0.98); }
+
+/* Entrée d'écran : courte et fluide (250 ms), jamais rejouée sur un re-rendu. */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-in { animation: screen-in 250ms ease both; }
+
+@keyframes bar-in {
+  from { width: 0; }
+}
+.bar-fill { animation: bar-in 300ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-in, .bar-fill { animation: none; }
+  .tap { transition: none; }
+}
