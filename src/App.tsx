@@ -8,6 +8,8 @@ import MatchScreen from './screens/MatchScreen';
 import TeamScreen from './screens/TeamScreen';
 import Favorites from './screens/Favorites';
 import Settings, { type TextSize, type Theme } from './screens/Settings';
+import Infos from './screens/Infos';
+import IosShell from './components/IosShell';
 
 function useLocalStorage<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -26,6 +28,7 @@ function useLocalStorage<T>(key: string, initial: T) {
 const TABS = [
   { hash: '#/', label: 'Accueil', icon: '🏠' },
   { hash: '#/favoris', label: 'Favoris', icon: '★' },
+  { hash: '#/infos', label: 'Infos', icon: 'ⓘ' },
   { hash: '#/reglages', label: 'Réglages', icon: '⚙️' },
 ];
 
@@ -83,7 +86,7 @@ export default function App() {
   const teamId = route.match(/^#\/equipe\/(.+)$/)?.[1];
   const match = matches.find((m) => m.id === matchId);
   const team = teams.find((t) => t.id === teamId);
-  const activeTab = route.startsWith('#/favoris') ? '#/favoris' : route.startsWith('#/reglages') ? '#/reglages' : '#/';
+  const activeTab = route.startsWith('#/favoris') ? '#/favoris' : route.startsWith('#/infos') ? '#/infos' : route.startsWith('#/reglages') ? '#/reglages' : '#/';
 
   let screen;
   if (matchId && match) {
@@ -94,6 +97,8 @@ export default function App() {
     screen = <TeamScreen team={team} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (route.startsWith('#/favoris')) {
     screen = <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  } else if (route.startsWith('#/infos')) {
+    screen = <Infos go={go} />;
   } else if (route.startsWith('#/reglages')) {
     screen = <Settings theme={theme} setTheme={setTheme} textSize={textSize} setTextSize={setTextSize} isDemo={statsService.isDemo} />;
   } else {
@@ -110,8 +115,35 @@ export default function App() {
     </button>
   );
 
+  const shellIndex = activeTab === '#/favoris' ? 1 : activeTab === '#/infos' ? 2 : 0;
+  const inShell = !matchId && !teamId && !route.startsWith('#/reglages');
+  const shellHashes = ['#/', '#/favoris', '#/infos'];
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-6xl">
+    <>
+    {inShell && (
+      <div className="md:hidden">
+        <IosShell
+          activeIndex={shellIndex}
+          onPageChange={(i) => { if (shellHashes[i] !== activeTab) go(shellHashes[i]); }}
+          pages={[
+            { id: 'matchs', title: 'Matchs', icon: '⚽', content: <>
+              {canInstall && (
+                <button type="button" onClick={install}
+                  className="glass tap mb-4 flex min-h-[44px] w-full items-center justify-center gap-2 px-4 py-3 font-bold">
+                  ⬇️ Installer ezWinnerStat sur ton téléphone
+                </button>
+              )}
+              <Home teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />
+            </> },
+            { id: 'favoris', title: 'Favoris', icon: '★', content:
+              <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} /> },
+            { id: 'infos', title: 'Infos', icon: 'ⓘ', content: <Infos go={go} /> },
+          ]}
+        />
+      </div>
+    )}
+    <div className={`mx-auto flex min-h-dvh w-full max-w-6xl ${inShell ? 'hidden md:flex' : ''}`}>
       {/* Ordinateur : barre latérale */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 p-4 md:flex">
         <p className="mb-4 px-2 text-xl font-extrabold">ezWinner<span style={{ color: 'var(--accent)' }}>Stat</span></p>
@@ -134,5 +166,6 @@ export default function App() {
         {TABS.map((t) => navButton(t, false))}
       </nav>
     </div>
+    </>
   );
 }
