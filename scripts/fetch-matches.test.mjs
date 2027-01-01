@@ -13,7 +13,7 @@ import {
 const A = { id: 't_A', name: 'Alpha FC' };
 const B = { id: 't_B', name: 'Beta United' };
 const C = { id: 't_C', name: 'Gamma City' };
-const league = { id: 'l_1', name: 'Ligue Test' };
+const league = { id: 'l_1', name: 'Ligue Test', country: 'France' };
 
 const upcoming = {
   id: 'm_next', league, home_team: A, away_team: B,
@@ -220,8 +220,8 @@ test('tirs cadrés : comptés is_on_target, valeur /stats ignorée systématique
 
 test('buildDataset : coups d’envoi passés filtrés, ligue majeure prioritaire', async () => {
   const past = { ...upcoming, id: 'm_past', time_utc: '2027-01-02T08:00:00Z' };
-  const minor = { ...upcoming, id: 'm_minor', league: { id: 'l_2', name: 'League Two' }, time_utc: '2027-01-02T15:00:00Z' };
-  const major = { ...upcoming, id: 'm_major', league: { id: 'l_3', name: 'Premier League' }, time_utc: '2027-01-02T20:00:00Z' };
+  const minor = { ...upcoming, id: 'm_minor', league: { id: 'l_2', name: 'League Two', country: 'England' }, time_utc: '2027-01-02T15:00:00Z' };
+  const major = { ...upcoming, id: 'm_major', league: { id: 'l_3', name: 'Premier League', country: 'England' }, time_utc: '2027-01-02T20:00:00Z' };
   const dataset = await buildDataset({
     fetchJson: (path) => path.includes('status=upcoming')
       ? Promise.resolve({ matches: [past, minor, major] })
@@ -267,4 +267,24 @@ test('plafond équilibré : LaLiga, Bundesliga, Ligue 1, Europe gardent leur pla
   const ids = dataset.matches.map((m) => m.id);
   assert.equal(ids.length, 5);
   for (const id of ['es1', 'de1', 'fr1', 'eu1']) assert.ok(ids.includes(id), `${id} présent`);
+});
+
+test('Europe uniquement : Égypte, Saudi, A-League, Israël exclus même en remplissage', async () => {
+  const mk = (id, name, country, hour) => ({
+    ...upcoming, id, league: { id: `l_${id}`, name, country },
+    time_utc: `2027-01-02T${String(hour).padStart(2, '0')}:00:00Z`,
+  });
+  const mixed = [
+    mk('eg1', 'Premier League', 'Egypt', 15), mk('sa1', 'Saudi Pro League', 'Saudi Arabia', 16),
+    mk('au1', 'A-League', 'Australia', 17), mk('il1', "Ligat ha'Al", 'Israel', 18),
+    mk('fr9', 'Ligue 1', 'France', 20),
+  ];
+  const dataset = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: mixed })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 40,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.deepEqual(dataset.matches.map((m) => m.id), ['fr9']);
 });

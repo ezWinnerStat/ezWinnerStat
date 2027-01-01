@@ -284,9 +284,10 @@ export async function buildDataset({
     const kickoff = Date.parse(m.time_utc ?? '');
     return Number.isFinite(kickoff) && kickoff > now.getTime();
   });
-  // Fenêtre utile : ligues majeures identifiées par nom ET pays (la
-  // Premier League égyptienne ne doit pas prendre la priorité anglaise,
-  // audit run 2), répartition équilibrée dans le plafond : un match de
+  // Europe uniquement (décision Dawells 2027-01-01) : filtre strict,
+  // tout hors Europe est exclu (Égypte, Saudi, A-League, Israël…).
+  // Ligues majeures identifiées par nom ET pays, répartition équilibrée
+  // dans le plafond : un match de
   // chaque ligue majeure présente à tour de rôle, par ordre de priorité,
   // avant de revenir à la première. Ainsi LaLiga, Bundesliga, Ligue 1 et
   // coupes d'Europe gardent leur place même si une ligue domine la
@@ -301,7 +302,7 @@ export async function buildDataset({
     france: ['france', 'fr', 'fra'],
     netherlands: ['netherlands', 'pays bas', 'holland', 'nl', 'nld', 'ned'],
     portugal: ['portugal', 'pt', 'prt', 'por'],
-    europe: ['europe', 'uefa', 'international', 'world', 'eu'],
+    europe: ['europe', 'uefa', 'eu'],
   };
   const MAJOR = [
     ['premier league', 'england'], ['la liga', 'spain'], ['laliga', 'spain'],
@@ -321,6 +322,50 @@ export async function buildDataset({
     if (raw && typeof raw === 'object') return norm(raw.name ?? raw.code ?? raw.alpha2 ?? '');
     return norm(raw);
   };
+  // Pays européens acceptés (noms FR/EN + codes), coupes UEFA incluses.
+  const EUROPE = new Set([
+    'england','angleterre','eng','scotland','ecosse','sco','wales','pays de galles','wal',
+    'ireland','irlande','irl','northern ireland','irlande du nord','nir',
+    'spain','espagne','espana','es','esp','italy','italie','italia','it','ita',
+    'germany','allemagne','deutschland','de','deu','ger','france','fr','fra',
+    'netherlands','pays bas','holland','nl','nld','ned','portugal','pt','prt','por',
+    'belgium','belgique','be','bel','austria','autriche','at','aut',
+    'switzerland','suisse','ch','che','sui','denmark','danemark','dk','dnk','den',
+    'sweden','suede','se','swe','norway','norvege','no','nor','finland','finlande','fi','fin',
+    'iceland','islande','is','isl','poland','pologne','pl','pol',
+    'czech republic','czechia','tchequie','cz','cze','slovakia','slovaquie','sk','svk',
+    'hungary','hongrie','hu','hun','romania','roumanie','ro','rou','bulgaria','bulgarie','bg','bgr','bul',
+    'croatia','croatie','hr','hrv','cro','serbia','serbie','rs','srb',
+    'bosnia and herzegovina','bosnie','ba','bih','slovenia','slovenie','si','svn',
+    'montenegro','me','mne','north macedonia','macedoine du nord','mk','mkd',
+    'albania','albanie','al','alb','greece','grece','gr','grc','gre',
+    'turkey','turquie','turkiye','tr','tur','ukraine','ua','ukr',
+    'russia','russie','ru','rus','belarus','bielorussie','by','blr',
+    'lithuania','lituanie','lt','ltu','latvia','lettonie','lv','lva','estonia','estonie','ee','est',
+    'moldova','md','mda','georgia','georgie','ge','geo','armenia','armenie','am','arm',
+    'azerbaijan','azerbaidjan','az','aze','kazakhstan','kz','kaz','cyprus','chypre','cy','cyp',
+    'malta','malte','mt','mlt','luxembourg','lu','lux','andorra','andorre','ad','and',
+    'faroe islands','iles feroe','fo','fro','gibraltar','gi','gib','kosovo','xk','kos',
+    'san marino','saint marin','sm','smr','liechtenstein','li','lie','monaco','mc','mco',
+    'europe','uefa','eu','united kingdom','great britain','gb','gbr',
+  ]);
+  // Noms de ligues sans ambiguïté européenne si le pays est absent.
+  // « Premier League » / « Serie A » seuls sont ambigus (Égypte, Brésil…)
+  // → pays européen exigé pour eux.
+  const EUROPEAN_NAME_ONLY = [
+    'la liga','laliga','bundesliga','ligue 1','ligue 2','eredivisie',
+    'primeira liga','champions league','europa league','conference league',
+    'coupe de france','coppa italia','copa del rey','dfb pokal','fa cup',
+    'segunda division','premiership','super lig','ekstraklasa','allsvenskan',
+    'eliteserien','superliga','pro league belgium','jupiler pro league',
+  ];
+  const isEuropean = (m) => {
+    const country = leagueCountry(m);
+    if (country) return EUROPE.has(country);
+    const name = norm(leagueName(m.league));
+    if (/\b(egypt|egyptian|egypte|saudi|a league|israel|israeli)\b/.test(name)) return false;
+    return EUROPEAN_NAME_ONLY.some((n) => name === n || name.includes(n));
+  };
   const majorIndex = (m) => {
     const name = norm(leagueName(m.league));
     const country = leagueCountry(m);
@@ -331,7 +376,7 @@ export async function buildDataset({
       if (!(name === majorName || name.includes(majorName))) return false;
       // « 2. Bundesliga » ne doit pas matcher « Bundesliga » première division.
       if (majorName === 'bundesliga' && name.includes('2 bundesliga')) return false;
-      if (!country) return true; // pays absent de la source : nom seul, sauf Égypte ci-dessus
+      if (!country) return EUROPEAN_NAME_ONLY.includes(majorName); // nom ambigu sans pays : pas de priorité
       return COUNTRY_ALIASES[majorCountry].includes(country);
     });
   };
@@ -339,6 +384,7 @@ export async function buildDataset({
   const majorGroups = new Map();
   const others = [];
   for (const m of [...future].sort(byKickoff)) {
+    if (!isEuropean(m)) continue; // hors Europe : exclu, jamais en remplissage
     const i = majorIndex(m);
     if (i === -1) others.push(m);
     else {
@@ -362,7 +408,7 @@ export async function buildDataset({
     selected.push(m);
   }
   selected.sort(byKickoff);
-  if (!selected.length) throw new PitchApiError(`Aucun match à venir entre le ${startDate} et ${days} jour(s) : fichier existant conservé.`);
+  if (!selected.length) throw new PitchApiError(`Aucun match européen à venir entre le ${startDate} et ${days} jour(s) : fichier existant conservé.`);
 
   const teamsById = new Map();
   for (const m of selected) {
