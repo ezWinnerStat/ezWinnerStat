@@ -210,6 +210,8 @@ test('tirs cadrés : Goal/AttemptSaved/sauvé sur la ligne, is_on_target et /sta
     shot('t_A', 'RegularPlay', 0.44, true, true, 'Miss'), // is_on_target seul : ignoré
     shot('t_A', 'RegularPlay', 0.45, true, true, 'AttemptBlocked'), // bloqué : pas cadré
     shot('t_A', 'RegularPlay', 0.46, true, false, 'AttemptSaved', true), // compté une seule fois
+    { ...shot('t_A', 'RegularPlay', 0.47, true, true, 'AttemptSaved'), is_blocked: true }, // AttemptSaved bloqué : pas cadré (run 7)
+    { ...shot('t_A', 'RegularPlay', 0.48, true, true, 'Miss', true), is_blocked: true }, // sauvé sur la ligne : cadré même bloqué
     shot('t_C', 'RegularPlay', 0.11, true, false, 'Goal'),
     shot('t_C', 'RegularPlay', 0.12, true, true, 'Miss'),
   ] }] };
@@ -218,7 +220,7 @@ test('tirs cadrés : Goal/AttemptSaved/sauvé sur la ligne, is_on_target et /sta
     statsData: statsFor([1.6, 0.7], [3, 1], [3, 1]),
     shotsData, advancedData: null,
   });
-  assert.equal(out.t_A.shotsOnTargetFor, 4);
+  assert.equal(out.t_A.shotsOnTargetFor, 5);
   assert.equal(out.t_A.shotsOnTargetAgainst, 1);
   // Sans tirs : null, jamais la valeur /stats.
   const noShots = extractMatchTeamStats(played1, {
@@ -417,6 +419,8 @@ test('shotsDiagnostics : étiquettes périodes et event_type, comptages seulemen
   assert.equal(d.eventTypesRaw.AttemptSaved, 2);
   assert.equal(d.eventTypesDeduped.AttemptSaved, 1);
   assert.equal(d.eventTypesRaw['(absent)'], 1);
+  assert.equal(d.combos['AttemptSaved | bloqué=non | is_on_target=oui | sauvé_ligne=non'], 1);
+  assert.equal(d.combos['Miss | bloqué=non | is_on_target=non | sauvé_ligne=non'], 1);
 });
 
 test('buildDataset journalise le diagnostic tirs (comptages seulement)', async () => {
@@ -426,9 +430,10 @@ test('buildDataset journalise le diagnostic tirs (comptages seulement)', async (
     now: new Date('2027-01-02T12:00:00Z'), log: (m) => lines.push(m),
   });
   const diagLines = lines.filter((l) => l.startsWith('[diagnostic tirs]'));
-  assert.equal(diagLines.length, 4);
+  assert.ok(diagLines.length >= 5); // 4 lignes + combos event_type x booléens
   assert.match(diagLines[0], /FirstHalf \(2 période\(s\), 6 tirs\)/);
   assert.match(diagLines[1], /tirs bruts=6, après dédoublonnage composite=6/);
   assert.match(diagLines[2], /event_type brut :/);
   assert.match(diagLines[3], /event_type dédoublonné :/);
+  assert.ok(diagLines.some((l) => /combo AttemptSaved \| bloqué=non/.test(l)));
 });

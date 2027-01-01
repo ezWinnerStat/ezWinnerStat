@@ -214,11 +214,18 @@ export function shotsDiagnostics(shotsData) {
   }
   const deduped = extractShots(shotsData);
   const eventTypesDeduped = {};
+  // Combinaisons event_type x champs booléens documentés, comptages
+  // seulement : prouve au run 8 quelle part d'AttemptSaved est bloquée
+  // et si is_on_target suit la même définition élargie.
+  const combos = {};
+  const boolLabel = (v) => (v === true ? 'oui' : v === false ? 'non' : 'absent');
   for (const shot of deduped) {
     const type = diagLabel(shot?.event_type);
     eventTypesDeduped[type] = (eventTypesDeduped[type] ?? 0) + 1;
+    const key = `${type} | bloqué=${boolLabel(shot?.is_blocked)} | is_on_target=${boolLabel(shot?.is_on_target)} | sauvé_ligne=${boolLabel(shot?.is_saved_off_line)}`;
+    combos[key] = (combos[key] ?? 0) + 1;
   }
-  return { periodCounts, eventTypesRaw, eventTypesDeduped, rawShots, dedupedShots: deduped.length };
+  return { periodCounts, eventTypesRaw, eventTypesDeduped, combos, rawShots, dedupedShots: deduped.length };
 }
 
 const pct = (v) => (isNum(v) ? (v <= 1 ? v * 100 : v) : null);
@@ -261,9 +268,18 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
     // audit réel, il marquait des tirs non cadrés et gonflait la stat.
     // La valeur /stats est aussi ignorée pour cette stat. Sans tirs :
     // null, jamais la valeur /stats ni un faux zéro.
+    // Diagnostic run 7 prouvé : AttemptSaved = 6188/12463 tirs (~50 %),
+    // il inclut les tirs bloqués par un défenseur. La doc PitchAPI
+    // (docs/shots) documente is_blocked : « Whether a defender blocked
+    // the shot before it reached the goal ». Cadré = Goal, ou
+    // AttemptSaved non bloqué, ou sauvé sur la ligne (dernier défenseur
+    // = cadré au sens usuel). Un Goal bloqué n'existe pas ; par sécurité
+    // is_blocked exclut tout sauf le sauvetage sur la ligne.
     const isOnTarget = (s) => {
+      if (s.is_saved_off_line === true) return true;
+      if (s.is_blocked === true) return false;
       const eventType = String(s.event_type ?? '').toLowerCase().replace(/[^a-z]/g, '');
-      return eventType === 'goal' || eventType === 'attemptsaved' || s.is_saved_off_line === true;
+      return eventType === 'goal' || eventType === 'attemptsaved';
     };
     const countedSot = (shotList) => (hasShots ? shotList.filter(isOnTarget).length : null);
     return {
@@ -518,7 +534,7 @@ export async function buildDataset({
   const details = new Map();
   // Diagnostic tirs (run 7) : comptages seulement, journalisés dans le
   // workflow — étiquettes de période /shots et distribution event_type.
-  const diag = { periodCounts: {}, eventTypesRaw: {}, eventTypesDeduped: {}, rawShots: 0, dedupedShots: 0 };
+  const diag = { periodCounts: {}, eventTypesRaw: {}, eventTypesDeduped: {}, combos: {}, rawShots: 0, dedupedShots: 0 };
   const mergeCounts = (target, source) => {
     for (const [k, v] of Object.entries(source)) target[k] = (target[k] ?? 0) + v;
   };
@@ -540,6 +556,7 @@ export async function buildDataset({
     }
     mergeCounts(diag.eventTypesRaw, d.eventTypesRaw);
     mergeCounts(diag.eventTypesDeduped, d.eventTypesDeduped);
+    mergeCounts(diag.combos, d.combos);
     diag.rawShots += d.rawShots;
     diag.dedupedShots += d.dedupedShots;
     details.set(m.id, extractMatchTeamStats(m, { statsData, shotsData, advancedData }));
@@ -552,6 +569,9 @@ export async function buildDataset({
   log(`[diagnostic tirs] tirs bruts=${diag.rawShots}, après dédoublonnage composite=${diag.dedupedShots}`);
   log(`[diagnostic tirs] event_type brut : ${fmtCounts(diag.eventTypesRaw)}`);
   log(`[diagnostic tirs] event_type dédoublonné : ${fmtCounts(diag.eventTypesDeduped)}`);
+  for (const [k, v] of Object.entries(diag.combos).sort((a, b) => b[1] - a[1])) {
+    log(`[diagnostic tirs] combo ${k} : ${v}`);
+  }
 
   // 4. Équipes : moyennes, forme, nombre réel de matchs.
   const teams = [...teamsById.values()].map((team) => {
