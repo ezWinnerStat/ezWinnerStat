@@ -36,7 +36,7 @@ jamais dans le code, les journaux ou le site :
 
 ```bash
 PITCH_KEY=… npm run data
-# options : --date AAAA-MM-JJ --days 7 --max-matches 40 --history-days 120
+# options : --date AAAA-MM-JJ --days 10 --max-matches 60 --history-days 120
 npm run test:data   # tests sur réponses simulées, sans clé
 ```
 

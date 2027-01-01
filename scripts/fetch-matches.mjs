@@ -5,8 +5,8 @@
 // (Secret GitHub en automatisation, jamais dans le code, les journaux ou le site).
 //
 // Usage :
-//   PITCH_KEY=… node scripts/fetch-matches.mjs [--date AAAA-MM-JJ] [--days 7]
-//     [--max-matches 40] [--history-days 120] [--out public/data/matches.json]
+//   PITCH_KEY=… node scripts/fetch-matches.mjs [--date AAAA-MM-JJ] [--days 10]
+//     [--max-matches 60] [--history-days 120] [--out public/data/matches.json]
 //
 // En cas d'erreur ou de limite, le script s'arrête SANS écraser un
 // matches.json valide existant (écriture atomique par fichier temporaire).
@@ -145,6 +145,32 @@ export function extractStatItems(statsData) {
   return out;
 }
 
+
+/**
+ * Tirs /shots du match entier, périodes dédupliquées (run 5) : période
+ * totale seule si présente, sinon somme des deux mi-temps uniquement.
+ * Sans ça, total + mi-temps doublent tirs cadrés, tirs surface et xG CPA.
+ * Dédoublonnage par id de tir en ceinture de sécurité.
+ */
+export function extractShots(shotsData) {
+  const periods = Array.isArray(shotsData?.periods) ? shotsData.periods : [];
+  const full = periods.find(isFullPeriod);
+  const halves = periods.filter(isHalfPeriod);
+  const chosen = full ? [full] : halves.length ? halves : periods;
+  const seen = new Set();
+  const shots = [];
+  for (const period of chosen) {
+    for (const shot of Array.isArray(period.shots) ? period.shots : []) {
+      if (shot?.id) {
+        if (seen.has(shot.id)) continue;
+        seen.add(shot.id);
+      }
+      shots.push(shot);
+    }
+  }
+  return shots;
+}
+
 const pct = (v) => (isNum(v) ? (v <= 1 ? v * 100 : v) : null);
 
 /**
@@ -155,8 +181,7 @@ const pct = (v) => (isNum(v) ? (v <= 1 ? v * 100 : v) : null);
  */
 export function extractMatchTeamStats(match, { statsData = null, shotsData = null, advancedData = null } = {}) {
   const items = extractStatItems(statsData);
-  const periods = Array.isArray(shotsData?.periods) ? shotsData.periods : [];
-  const shots = periods.flatMap((p) => (Array.isArray(p.shots) ? p.shots : []));
+  const shots = extractShots(shotsData);
   const hasShots = shots.length > 0;
   const shotsOf = (teamId) => shots.filter((s) => s.team_id === teamId);
   const sumXg = (list) => round(list.reduce((sum, s) => sum + (isNum(s.expected_goals) ? s.expected_goals : 0), 0));
@@ -261,8 +286,8 @@ async function mapLimit(items, limit, fn) {
 export async function buildDataset({
   fetchJson,
   startDate,
-  days = 7,
-  maxMatches = 40,
+  days = 10,
+  maxMatches = 60,
   historyDays = 120,
   now = new Date(),
   log = () => {},
@@ -284,13 +309,16 @@ export async function buildDataset({
     const kickoff = Date.parse(m.time_utc ?? '');
     return Number.isFinite(kickoff) && kickoff > now.getTime();
   });
-  // Tous les championnats acceptés (décision Dawells 2027-01-01).
-  // Ligues majeures européennes identifiées par nom ET pays, répartition
-  // équilibrée dans le plafond : un match de chaque ligue majeure présente
-  // à tour de rôle, par ordre de priorité, avant de revenir à la première.
-  // Ainsi LaLiga, Bundesliga, Ligue 1 et coupes d'Europe gardent leur place
-  // même si une ligue domine la fenêtre. Le reste du plafond se remplit
-  // chronologiquement avec les autres ligues mondiales.
+  // Tous les championnats acceptés (décision Dawells 2027-01-01), fenêtre
+  // 10 jours, plafond 60 (quota API : ~10 appels fenêtre + ≤120 appels
+  // historique + ~3 appels par match d'historique unique, très loin des
+  // 15 000 req/jour annoncés). Quotas par ligue majeure européenne
+  // identifiée par nom ET pays, pour 60 matchs : Premier League
+  // (Angleterre) 10, LaLiga 10, Serie A (Italie) 9, Bundesliga 8,
+  // Ligue 1 8, coupes d'Europe 7. Aucun monopole Espagne/France ni
+  // d'une autre ligue : tour de rôle entre majeures dans leur quota,
+  // puis autres championnats chronologiquement, puis seulement le
+  // surplus des majeures en tour de rôle équilibré si la place reste.
   const norm = (v) => String(v ?? '').toLowerCase().normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const COUNTRY_ALIASES = {
@@ -303,16 +331,14 @@ export async function buildDataset({
     portugal: ['portugal', 'pt', 'prt', 'por'],
     europe: ['europe', 'uefa', 'eu'],
   };
-  const MAJOR = [
-    ['premier league', 'england'], ['la liga', 'spain'], ['laliga', 'spain'],
-    ['serie a', 'italy'], ['bundesliga', 'germany'], ['ligue 1', 'france'],
-    ['champions league', 'europe'], ['europa league', 'europe'],
-    ['conference league', 'europe'], ['eredivisie', 'netherlands'],
-    ['primeira liga', 'portugal'], ['championship', 'england'],
-    ['ligue 2', 'france'], ['serie b', 'italy'], ['2 bundesliga', 'germany'],
-    ['segunda division', 'spain'], ['fa cup', 'england'],
-    ['coupe de france', 'france'], ['coppa italia', 'italy'],
-    ['copa del rey', 'spain'], ['dfb pokal', 'germany'],
+  // Catégories majeures européennes et quota pour un plafond de 60.
+  const MAJOR_CATEGORIES = [
+    { names: ['premier league'], country: 'england', quota60: 10 },
+    { names: ['la liga', 'laliga'], country: 'spain', quota60: 10 },
+    { names: ['serie a'], country: 'italy', quota60: 9 },
+    { names: ['bundesliga'], country: 'germany', quota60: 8 },
+    { names: ['ligue 1'], country: 'france', quota60: 8 },
+    { names: ['champions league', 'europa league', 'conference league'], country: 'europe', quota60: 7 },
   ];
   const leagueCountry = (m) => {
     const league = m.league && typeof m.league === 'object' ? m.league : {};
@@ -325,11 +351,8 @@ export async function buildDataset({
   // « Premier League » / « Serie A » seuls sont ambigus (Égypte, Brésil…)
   // → pays européen exigé pour eux.
   const EUROPEAN_NAME_ONLY = [
-    'la liga','laliga','bundesliga','ligue 1','ligue 2','eredivisie',
-    'primeira liga','champions league','europa league','conference league',
-    'coupe de france','coppa italia','copa del rey','dfb pokal','fa cup',
-    'segunda division','premiership','super lig','ekstraklasa','allsvenskan',
-    'eliteserien','superliga','pro league belgium','jupiler pro league',
+    'la liga','laliga','bundesliga','ligue 1',
+    'champions league','europa league','conference league',
   ];
   const majorIndex = (m) => {
     const name = norm(leagueName(m.league));
@@ -337,12 +360,17 @@ export async function buildDataset({
     // Pays explicite dans le nom (« Egyptian Premier League ») : jamais
     // la priorité d'un autre pays, même sans champ pays.
     if (/\b(egypt|egyptian|egypte)\b/.test(name)) return -1;
-    return MAJOR.findIndex(([majorName, majorCountry]) => {
-      if (!(name === majorName || name.includes(majorName))) return false;
-      // « 2. Bundesliga » ne doit pas matcher « Bundesliga » première division.
-      if (majorName === 'bundesliga' && name.includes('2 bundesliga')) return false;
-      if (!country) return EUROPEAN_NAME_ONLY.includes(majorName); // nom ambigu sans pays : pas de priorité
-      return COUNTRY_ALIASES[majorCountry].includes(country);
+    // Divisions inférieures jamais confondues avec la première division.
+    if (name.includes('2 bundesliga') || name.includes('ligue 2')
+      || name.includes('serie b') || name.includes('laliga2')
+      || name.includes('la liga 2') || name.includes('segunda')) return -1;
+    return MAJOR_CATEGORIES.findIndex((cat) => {
+      const matched = cat.names.find((n) => name === n || name.includes(n));
+      if (!matched) return false;
+      // Coupes UEFA : nom sans ambiguïté, pays Europe/absent/autre accepté.
+      if (cat.country === 'europe') return true;
+      if (!country) return EUROPEAN_NAME_ONLY.includes(matched); // nom ambigu sans pays : pas de priorité
+      return COUNTRY_ALIASES[cat.country].includes(country);
     });
   };
   const rawLeagueCountry = (m) => {
@@ -373,18 +401,33 @@ export async function buildDataset({
   }
   const selected = [];
   const groupOrder = [...majorGroups.keys()].sort((a, b) => a - b);
-  // Tour de rôle équilibré entre ligues majeures présentes.
+  const quotaOf = (i) => Math.max(1, Math.round(maxMatches * MAJOR_CATEGORIES[i].quota60 / 60));
+  const taken = new Map(groupOrder.map((i) => [i, 0]));
+  // Phase 1 : tour de rôle entre ligues majeures, dans leur quota.
   for (let round = 0; selected.length < maxMatches; round++) {
     let took = false;
     for (const i of groupOrder) {
       const match = majorGroups.get(i)[round];
-      if (match && selected.length < maxMatches) { selected.push(match); took = true; }
+      if (match && taken.get(i) < quotaOf(i) && selected.length < maxMatches) {
+        selected.push(match); taken.set(i, taken.get(i) + 1); took = true;
+      }
     }
     if (!took) break;
   }
+  // Phase 2 : autres championnats, chronologiquement.
   for (const m of others) {
     if (selected.length >= maxMatches) break;
     selected.push(m);
+  }
+  // Phase 3 : surplus des majeures au-delà du quota, tour de rôle
+  // équilibré seulement s'il reste de la place (aucun monopole).
+  for (let round = 0; selected.length < maxMatches; round++) {
+    let took = false;
+    for (const i of groupOrder) {
+      const match = majorGroups.get(i)[quotaOf(i) + round];
+      if (match && selected.length < maxMatches) { selected.push(match); took = true; }
+    }
+    if (!took) break;
   }
   selected.sort(byKickoff);
   if (!selected.length) throw new PitchApiError(`Aucun match à venir entre le ${startDate} et ${days} jour(s) : fichier existant conservé.`);
@@ -495,7 +538,7 @@ export async function writeDatasetAtomic(outPath, dataset) {
 }
 
 function parseArgs(argv) {
-  const args = { days: 7, maxMatches: 40, historyDays: 120, out: 'public/data/matches.json', date: new Date().toISOString().slice(0, 10) };
+  const args = { days: 10, maxMatches: 60, historyDays: 120, out: 'public/data/matches.json', date: new Date().toISOString().slice(0, 10) };
   for (let i = 0; i < argv.length; i++) {
     const [flag, inline] = argv[i].split('=');
     const value = inline ?? argv[++i];

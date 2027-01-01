@@ -300,3 +300,73 @@ test('tous championnats : hors Europe acceptés après majeures, pays affiché s
   });
   assert.deepEqual(capped.matches.map((m) => m.id), ['eg1', 'fr9']);
 });
+
+test('/shots périodes dédupliquées : total seul, jamais total + mi-temps (run 5)', () => {
+  const half1 = [shot('t_A', 'FromCorner', 0.2, true, true), shot('t_C', 'RegularPlay', 0.1, false, true)];
+  const half2 = [shot('t_A', 'RegularPlay', 0.3, true, false), shot('t_A', 'FreeKick', 0.15, false, true)];
+  const duplicated = { periods: [
+    { period: '1ST', shots: half1 },
+    { period: '2ND', shots: half2 },
+    { period: 'FullTime', shots: [...half1, ...half2] },
+  ] };
+  const out = extractMatchTeamStats(played1, { statsData: null, shotsData: duplicated, advancedData: null });
+  assert.equal(out.t_A.shotsOnTargetFor, 2); // pas 4
+  assert.equal(out.t_A.shotsOnTargetAgainst, 1); // pas 2
+  assert.equal(out.t_A.shotsInBox, 2); // pas 4
+  assert.equal(out.t_A.setPieceXgFor, 0.35); // 0,2 + 0,15, pas doublé
+  // Sans période totale : somme des deux mi-temps uniquement.
+  const halvesOnly = { periods: [
+    { period: 'FirstHalf', shots: half1 },
+    { period: 'SecondHalf', shots: half2 },
+  ] };
+  const out2 = extractMatchTeamStats(played1, { statsData: null, shotsData: halvesOnly, advancedData: null });
+  assert.equal(out2.t_A.shotsOnTargetFor, 2);
+  assert.equal(out2.t_A.shotsInBox, 2);
+  assert.equal(out2.t_A.setPieceXgFor, 0.35);
+});
+
+test('quotas ligues majeures : aucun monopole Espagne/France, autres ensuite', async () => {
+  const mk = (prefix, name, country, count) => Array.from({ length: count }, (_, i) => ({
+    ...upcoming, id: `${prefix}${i}`, league: { id: `l_${prefix}`, name, country },
+    time_utc: new Date(Date.UTC(2027, 0, 2, 12) + i * 60000).toISOString(),
+  }));
+  const many = [
+    ...mk('es', 'La Liga', 'Spain', 30), ...mk('fr', 'Ligue 1', 'France', 30),
+    ...mk('pl', 'Premier League', 'England', 15), ...mk('it', 'Serie A', 'Italy', 15),
+    ...mk('de', 'Bundesliga', 'Germany', 15), ...mk('eu', 'Champions League', 'Europe', 15),
+    ...mk('ot', 'Eredivisie', 'Netherlands', 20),
+  ];
+  const dataset = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: many })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 60,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  const count = (prefix) => dataset.matches.filter((m) => m.id.startsWith(prefix)).length;
+  assert.equal(dataset.matches.length, 60);
+  assert.equal(count('pl'), 10);
+  assert.equal(count('es'), 10); // pas 30 : quota, aucun monopole
+  assert.equal(count('it'), 9);
+  assert.equal(count('de'), 8);
+  assert.equal(count('fr'), 8); // pas 30
+  assert.equal(count('eu'), 7);
+  assert.equal(count('ot'), 8); // autres championnats ensuite
+});
+
+test('défauts run 5 : fenêtre 10 jours', async () => {
+  const upcomingCalls = [];
+  const dataset = await buildDataset({
+    fetchJson: (path) => {
+      if (path.includes('status=upcoming')) {
+        upcomingCalls.push(path);
+        return Promise.resolve({ matches: upcomingCalls.length === 1 ? [upcoming] : [] });
+      }
+      return mockFetchJson(path);
+    },
+    startDate: '2027-01-02', historyDays: 10,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.equal(upcomingCalls.length, 10);
+  assert.equal(dataset.matches.length, 1);
+});
