@@ -205,12 +205,17 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
     const own = shotsOf(teamId);
     const opp = shotsOf(opponentId);
     const adv = advancedOf(teamId);
-    // Tirs cadrés : comptés systématiquement depuis /shots (is_on_target)
-    // quand les tirs sont présents. La valeur /stats est ignorée pour
-    // cette stat : audit réel run 2, elle restait suspecte (total lu
-    // comme cadrés ou périodes doublées) malgré la garde précédente.
-    // Sans tirs : null, jamais la valeur /stats ni un faux zéro.
-    const countedSot = (shotList) => (hasShots ? shotList.filter((s) => s.is_on_target).length : null);
+    // Tirs cadrés : comptés systématiquement depuis /shots quand les
+    // tirs sont présents, par event_type Goal / AttemptSaved ou sauvetage
+    // sur la ligne (is_saved_off_line). Le champ is_on_target est ignoré :
+    // audit réel, il marquait des tirs non cadrés et gonflait la stat.
+    // La valeur /stats est aussi ignorée pour cette stat. Sans tirs :
+    // null, jamais la valeur /stats ni un faux zéro.
+    const isOnTarget = (s) => {
+      const eventType = String(s.event_type ?? '').toLowerCase().replace(/[^a-z]/g, '');
+      return eventType === 'goal' || eventType === 'attemptsaved' || s.is_saved_off_line === true;
+    };
+    const countedSot = (shotList) => (hasShots ? shotList.filter(isOnTarget).length : null);
     return {
       // 1. xG hors penalties : champ npxg, sinon somme des tirs hors Penalty.
       xgFor: pick('npxg') ?? (hasShots ? sumXg(own.filter((s) => s.situation !== 'Penalty')) : null),
@@ -218,7 +223,7 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
       // 2. Grosses occasions (penalties toujours comptés par la source).
       bigChancesFor: pick('big_chances'),
       bigChancesAgainst: pickOpp('big_chances'),
-      // 3. Tirs cadrés, comptés is_on_target depuis /shots uniquement.
+      // 3. Tirs cadrés : Goal / AttemptSaved / sauvé sur la ligne, /shots uniquement.
       shotsOnTargetFor: countedSot(own),
       shotsOnTargetAgainst: countedSot(opp),
       // 4. Tirs dans la surface, comptés tir par tir.

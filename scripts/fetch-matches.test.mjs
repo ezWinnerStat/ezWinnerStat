@@ -40,10 +40,11 @@ const statsFor = (npxg, big, sot) => ({
   }],
 });
 
-const shot = (team_id, situation, expected_goals, is_inside_box, is_on_target) => ({
-  id: `s_${team_id}_${situation}_${expected_goals}`, team_id, situation, expected_goals,
-  is_inside_box, is_on_target, x: 95, y: 34, shot_type: 'RightFoot', minute: 10, event_type: 'Miss',
-  player: { id: 'p_1', name: 'Joueur Test' }, is_blocked: false, is_own_goal: false, is_saved_off_line: false,
+const shot = (team_id, situation, expected_goals, is_inside_box, is_on_target, event_type, is_saved_off_line = false) => ({
+  id: `s_${team_id}_${situation}_${expected_goals}_${event_type ?? ''}_${is_saved_off_line}`, team_id, situation, expected_goals,
+  is_inside_box, is_on_target, x: 95, y: 34, shot_type: 'RightFoot', minute: 10,
+  event_type: event_type ?? (is_on_target ? 'AttemptSaved' : 'Miss'),
+  player: { id: 'p_1', name: 'Joueur Test' }, is_blocked: false, is_own_goal: false, is_saved_off_line,
 });
 
 const shots1 = {
@@ -201,13 +202,23 @@ test('extractStatItems : alias et titre en secours', () => {
   assert.deepEqual(items.get('shots_on_target'), { home: 5, away: 2 });
 });
 
-test('tirs cadrés : comptés is_on_target, valeur /stats ignorée systématiquement', () => {
-  // Même une valeur /stats plausible mais différente est ignorée (run 3).
+test('tirs cadrés : Goal/AttemptSaved/sauvé sur la ligne, is_on_target et /stats ignorés', () => {
+  const shotsData = { periods: [{ period: 'FullTime', shots: [
+    shot('t_A', 'RegularPlay', 0.41, true, false, 'Goal'), // cadré malgré is_on_target false
+    shot('t_A', 'RegularPlay', 0.42, true, false, 'AttemptSaved'), // cadré malgré is_on_target false
+    shot('t_A', 'RegularPlay', 0.43, true, true, 'Miss', true), // sauvé sur la ligne
+    shot('t_A', 'RegularPlay', 0.44, true, true, 'Miss'), // is_on_target seul : ignoré
+    shot('t_A', 'RegularPlay', 0.45, true, true, 'AttemptBlocked'), // bloqué : pas cadré
+    shot('t_A', 'RegularPlay', 0.46, true, false, 'AttemptSaved', true), // compté une seule fois
+    shot('t_C', 'RegularPlay', 0.11, true, false, 'Goal'),
+    shot('t_C', 'RegularPlay', 0.12, true, true, 'Miss'),
+  ] }] };
+  // Même une valeur /stats plausible mais différente est ignorée.
   const out = extractMatchTeamStats(played1, {
     statsData: statsFor([1.6, 0.7], [3, 1], [3, 1]),
-    shotsData: shots1, advancedData: null,
+    shotsData, advancedData: null,
   });
-  assert.equal(out.t_A.shotsOnTargetFor, 2); // 2 tirs cadrés réels sur 3
+  assert.equal(out.t_A.shotsOnTargetFor, 4);
   assert.equal(out.t_A.shotsOnTargetAgainst, 1);
   // Sans tirs : null, jamais la valeur /stats.
   const noShots = extractMatchTeamStats(played1, {
