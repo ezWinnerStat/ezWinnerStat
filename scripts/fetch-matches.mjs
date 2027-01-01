@@ -180,16 +180,12 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
     const own = shotsOf(teamId);
     const opp = shotsOf(opponentId);
     const adv = advancedOf(teamId);
-    // Garde sémantique tirs cadrés : la doc distingue `shots` (total) et
-    // `shots_on_target` (cadrés). Si la valeur /stats dépasse le nombre
-    // total de tirs de /shots, elle ne peut pas être des cadrés (total lu
-    // à la place, ou périodes doublées) → recompter is_on_target.
-    const saneSot = (statsValue, shotList) => {
-      const counted = hasShots ? shotList.filter((s) => s.is_on_target).length : null;
-      if (statsValue === null) return counted;
-      if (hasShots && statsValue > shotList.length) return counted;
-      return statsValue;
-    };
+    // Tirs cadrés : comptés systématiquement depuis /shots (is_on_target)
+    // quand les tirs sont présents. La valeur /stats est ignorée pour
+    // cette stat : audit réel run 2, elle restait suspecte (total lu
+    // comme cadrés ou périodes doublées) malgré la garde précédente.
+    // Sans tirs : null, jamais la valeur /stats ni un faux zéro.
+    const countedSot = (shotList) => (hasShots ? shotList.filter((s) => s.is_on_target).length : null);
     return {
       // 1. xG hors penalties : champ npxg, sinon somme des tirs hors Penalty.
       xgFor: pick('npxg') ?? (hasShots ? sumXg(own.filter((s) => s.situation !== 'Penalty')) : null),
@@ -197,9 +193,9 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
       // 2. Grosses occasions (penalties toujours comptés par la source).
       bigChancesFor: pick('big_chances'),
       bigChancesAgainst: pickOpp('big_chances'),
-      // 3. Tirs cadrés, recoupables par is_on_target.
-      shotsOnTargetFor: saneSot(pick('shots_on_target'), own),
-      shotsOnTargetAgainst: saneSot(pickOpp('shots_on_target'), opp),
+      // 3. Tirs cadrés, comptés is_on_target depuis /shots uniquement.
+      shotsOnTargetFor: countedSot(own),
+      shotsOnTargetAgainst: countedSot(opp),
       // 4. Tirs dans la surface, comptés tir par tir.
       shotsInBox: hasShots ? own.filter((s) => s.is_inside_box).length : null,
       // 5. Touches surface absentes de la source : entrées dans la surface,
@@ -288,25 +284,84 @@ export async function buildDataset({
     const kickoff = Date.parse(m.time_utc ?? '');
     return Number.isFinite(kickoff) && kickoff > now.getTime();
   });
-  // Fenêtre utile : à plafond égal, les ligues majeures d'abord, puis
-  // ordre chronologique. Aucune ligue inventée, simple priorité d'affichage.
+  // Fenêtre utile : ligues majeures identifiées par nom ET pays (la
+  // Premier League égyptienne ne doit pas prendre la priorité anglaise,
+  // audit run 2), répartition équilibrée dans le plafond : un match de
+  // chaque ligue majeure présente à tour de rôle, par ordre de priorité,
+  // avant de revenir à la première. Ainsi LaLiga, Bundesliga, Ligue 1 et
+  // coupes d'Europe gardent leur place même si une ligue domine la
+  // fenêtre. Le reste du plafond se remplit chronologiquement.
+  const norm = (v) => String(v ?? '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const COUNTRY_ALIASES = {
+    england: ['england', 'angleterre', 'eng', 'gb eng', 'united kingdom', 'great britain'],
+    spain: ['spain', 'espagne', 'espana', 'es', 'esp'],
+    italy: ['italy', 'italie', 'italia', 'it', 'ita'],
+    germany: ['germany', 'allemagne', 'deutschland', 'de', 'deu', 'ger'],
+    france: ['france', 'fr', 'fra'],
+    netherlands: ['netherlands', 'pays bas', 'holland', 'nl', 'nld', 'ned'],
+    portugal: ['portugal', 'pt', 'prt', 'por'],
+    europe: ['europe', 'uefa', 'international', 'world', 'eu'],
+  };
   const MAJOR = [
-    'premier league', 'la liga', 'serie a', 'bundesliga', 'ligue 1',
-    'champions league', 'europa league', 'conference league',
-    'eredivisie', 'primeira liga', 'championship', 'ligue 2',
-    'serie b', '2. bundesliga', 'segunda division', 'fa cup',
-    'coupe de france', 'coppa italia', 'copa del rey', 'dfb pokal',
+    ['premier league', 'england'], ['la liga', 'spain'], ['laliga', 'spain'],
+    ['serie a', 'italy'], ['bundesliga', 'germany'], ['ligue 1', 'france'],
+    ['champions league', 'europe'], ['europa league', 'europe'],
+    ['conference league', 'europe'], ['eredivisie', 'netherlands'],
+    ['primeira liga', 'portugal'], ['championship', 'england'],
+    ['ligue 2', 'france'], ['serie b', 'italy'], ['2 bundesliga', 'germany'],
+    ['segunda division', 'spain'], ['fa cup', 'england'],
+    ['coupe de france', 'france'], ['coppa italia', 'italy'],
+    ['copa del rey', 'spain'], ['dfb pokal', 'germany'],
   ];
-  const tier = (m) => {
-    const name = leagueName(m.league).toLowerCase();
-    const i = MAJOR.findIndex((major) => name === major || name.includes(major));
-    return i === -1 ? MAJOR.length : i;
+  const leagueCountry = (m) => {
+    const league = m.league && typeof m.league === 'object' ? m.league : {};
+    const raw = league.country ?? league.country_name ?? league.country_code
+      ?? league.nation ?? league.region ?? m.country ?? m.country_name ?? null;
+    if (raw && typeof raw === 'object') return norm(raw.name ?? raw.code ?? raw.alpha2 ?? '');
+    return norm(raw);
+  };
+  const majorIndex = (m) => {
+    const name = norm(leagueName(m.league));
+    const country = leagueCountry(m);
+    // Pays explicite dans le nom (« Egyptian Premier League ») : jamais
+    // la priorité d'un autre pays, même sans champ pays.
+    if (/\b(egypt|egyptian|egypte)\b/.test(name)) return -1;
+    return MAJOR.findIndex(([majorName, majorCountry]) => {
+      if (!(name === majorName || name.includes(majorName))) return false;
+      // « 2. Bundesliga » ne doit pas matcher « Bundesliga » première division.
+      if (majorName === 'bundesliga' && name.includes('2 bundesliga')) return false;
+      if (!country) return true; // pays absent de la source : nom seul, sauf Égypte ci-dessus
+      return COUNTRY_ALIASES[majorCountry].includes(country);
+    });
   };
   const byKickoff = (a, b) => String(a.time_utc).localeCompare(String(b.time_utc));
-  const selected = [...future]
-    .sort((a, b) => tier(a) - tier(b) || byKickoff(a, b))
-    .slice(0, maxMatches)
-    .sort(byKickoff);
+  const majorGroups = new Map();
+  const others = [];
+  for (const m of [...future].sort(byKickoff)) {
+    const i = majorIndex(m);
+    if (i === -1) others.push(m);
+    else {
+      if (!majorGroups.has(i)) majorGroups.set(i, []);
+      majorGroups.get(i).push(m);
+    }
+  }
+  const selected = [];
+  const groupOrder = [...majorGroups.keys()].sort((a, b) => a - b);
+  // Tour de rôle équilibré entre ligues majeures présentes.
+  for (let round = 0; selected.length < maxMatches; round++) {
+    let took = false;
+    for (const i of groupOrder) {
+      const match = majorGroups.get(i)[round];
+      if (match && selected.length < maxMatches) { selected.push(match); took = true; }
+    }
+    if (!took) break;
+  }
+  for (const m of others) {
+    if (selected.length >= maxMatches) break;
+    selected.push(m);
+  }
+  selected.sort(byKickoff);
   if (!selected.length) throw new PitchApiError(`Aucun match à venir entre le ${startDate} et ${days} jour(s) : fichier existant conservé.`);
 
   const teamsById = new Map();

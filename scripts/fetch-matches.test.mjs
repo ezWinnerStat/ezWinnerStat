@@ -201,13 +201,21 @@ test('extractStatItems : alias et titre en secours', () => {
   assert.deepEqual(items.get('shots_on_target'), { home: 5, away: 2 });
 });
 
-test('garde tirs cadrés : valeur /stats > tirs totaux → recompte is_on_target', () => {
+test('tirs cadrés : comptés is_on_target, valeur /stats ignorée systématiquement', () => {
+  // Même une valeur /stats plausible mais différente est ignorée (run 3).
   const out = extractMatchTeamStats(played1, {
-    statsData: statsFor([1.6, 0.7], [3, 1], [14, 11]), // total lu comme cadrés
+    statsData: statsFor([1.6, 0.7], [3, 1], [3, 1]),
     shotsData: shots1, advancedData: null,
   });
   assert.equal(out.t_A.shotsOnTargetFor, 2); // 2 tirs cadrés réels sur 3
   assert.equal(out.t_A.shotsOnTargetAgainst, 1);
+  // Sans tirs : null, jamais la valeur /stats.
+  const noShots = extractMatchTeamStats(played1, {
+    statsData: statsFor([1.6, 0.7], [3, 1], [5, 2]),
+    shotsData: { periods: [] }, advancedData: null,
+  });
+  assert.equal(noShots.t_A.shotsOnTargetFor, null);
+  assert.equal(noShots.t_A.shotsOnTargetAgainst, null);
 });
 
 test('buildDataset : coups d’envoi passés filtrés, ligue majeure prioritaire', async () => {
@@ -223,4 +231,40 @@ test('buildDataset : coups d’envoi passés filtrés, ligue majeure prioritaire
   });
   assert.equal(dataset.matches.length, 1);
   assert.equal(dataset.matches[0].id, 'm_major'); // passé exclu, majeure avant mineure
+});
+
+test('ligues majeures nom+pays : Premier League égyptienne exclue, LaLiga prioritaire', async () => {
+  const egypt = { ...upcoming, id: 'm_egypt', league: { id: 'l_eg', name: 'Premier League', country: 'Egypt' }, time_utc: '2027-01-02T15:00:00Z' };
+  const egyptNamed = { ...upcoming, id: 'm_egypt2', league: { id: 'l_eg2', name: 'Egyptian Premier League' }, time_utc: '2027-01-02T16:00:00Z' };
+  const laliga = { ...upcoming, id: 'm_laliga', league: { id: 'l_es', name: 'La Liga', country: { name: 'Spain' } }, time_utc: '2027-01-02T21:00:00Z' };
+  const dataset = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: [egypt, egyptNamed, laliga] })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 1,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.equal(dataset.matches[0].id, 'm_laliga');
+});
+
+test('plafond équilibré : LaLiga, Bundesliga, Ligue 1, Europe gardent leur place', async () => {
+  const mk = (id, name, country, hour) => ({
+    ...upcoming, id, league: { id: `l_${id}`, name, country },
+    time_utc: `2027-01-02T${String(hour).padStart(2, '0')}:00:00Z`,
+  });
+  const many = [
+    ...Array.from({ length: 10 }, (_, i) => mk(`pl${i}`, 'Premier League', 'England', 13 + (i % 8))),
+    mk('es1', 'La Liga', 'Spain', 21), mk('de1', 'Bundesliga', 'Germany', 18),
+    mk('fr1', 'Ligue 1', 'France', 20), mk('eu1', 'Champions League', 'Europe', 21),
+  ];
+  const dataset = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: many })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 5,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  const ids = dataset.matches.map((m) => m.id);
+  assert.equal(ids.length, 5);
+  for (const id of ['es1', 'de1', 'fr1', 'eu1']) assert.ok(ids.includes(id), `${id} présent`);
 });
