@@ -1,17 +1,20 @@
 // Écran Infos : honnêteté données, méthode, accès réglages.
-import { DemoBadge } from '../components/ui';
+import { DataBadge } from '../components/ui';
+import type { DataMeta } from '../types';
 import { STAT_DEFS } from '../data/statDefs';
 
-export default function Infos({ go }: { go: (hash: string) => void }) {
+export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string) => void }) {
   return (
     <div className="screen-in">
-      <DemoBadge />
+      <DataBadge meta={meta} />
       <div className="glass mt-3 p-4">
-        <p className="font-bold">⚠️ Données de démonstration</p>
+        <p className="font-bold">Données réelles, moyennes des 5 derniers matchs</p>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Les équipes, matchs et statistiques affichés sont fictifs, en attendant le branchement
-          d’une vraie source. Aucune stat n’est inventée comme si elle était réelle :
-          quand une donnée manque, l’app affiche « Non disponible ».
+          Source : {meta.source}. Chaque moyenne repose sur les derniers matchs joués de
+          l’équipe, 5 au maximum, le nombre réel est indiqué sur sa page. Aucune stat
+          n’est inventée : quand une donnée manque, l’app affiche « Non disponible ».
+          Les entrées dans la surface approchent les touches, et la possession est la
+          part des livraisons tentées (pass_share).
         </p>
       </div>
       <div className="glass mt-3 p-4">

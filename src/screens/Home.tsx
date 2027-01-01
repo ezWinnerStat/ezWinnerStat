@@ -1,9 +1,10 @@
 // Écran Accueil : recherche + matchs à venir.
 import { useMemo, useState } from 'react';
-import type { Match, Team } from '../types';
-import { DemoBadge, FormDots, StarButton, TeamBadge } from '../components/ui';
+import type { DataMeta, Match, Team } from '../types';
+import { DataBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
 
 interface Props {
+  meta: DataMeta;
   teams: Team[];
   matches: Match[];
   favorites: string[];
@@ -11,7 +12,7 @@ interface Props {
   go: (hash: string) => void;
 }
 
-export default function Home({ teams, matches, favorites, toggleFavorite, go }: Props) {
+export default function Home({ meta, teams, matches, favorites, toggleFavorite, go }: Props) {
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const q = query.trim().toLowerCase();
@@ -28,7 +29,7 @@ export default function Home({ teams, matches, favorites, toggleFavorite, go }: 
           <h1 className="text-3xl font-extrabold tracking-tight">ezWinner<span style={{ color: 'var(--accent)' }}>Stat</span></h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--muted)' }}>Analyse de matchs, chiffres d’abord.</p>
         </div>
-        <DemoBadge />
+        <DataBadge meta={meta} />
       </header>
 
       <label className="glass mt-5 flex items-center gap-2 px-4 py-3">
@@ -50,15 +51,15 @@ export default function Home({ teams, matches, favorites, toggleFavorite, go }: 
           return (
             <article key={m.id} className="glass tap min-w-0 cursor-pointer overflow-hidden p-4" onClick={() => go(`#/match/${m.id}`)}
               role="button" tabIndex={0} aria-label={`Analyser ${home.name} contre ${away.name}`}
-              onKeyDown={(e) => e.key === 'Enter' && go(`#/match/${m.id}`)}>
+              onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go(`#/match/${m.id}`); }}>
               <div className="mb-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--muted)' }}>
-                <span>{m.league}</span><span>{m.kickoff}</span>
+                <span>{m.league}</span><span>{formatKickoff(m.kickoff)}</span>
               </div>
               {[home, away].map((t) => (
                 <div key={t.id} className="flex items-center gap-3 py-1.5">
                   <TeamBadge team={t} />
                   <button type="button" className="tap min-w-0 flex-1 truncate text-left font-semibold"
-                    onClick={(e) => { e.stopPropagation(); go(`#/equipe/${t.id}`); }}>{t.name}</button>
+                    onClick={(e) => { e.stopPropagation(); go(`#/equipe/${t.id}`); }} onKeyDown={(e) => e.stopPropagation()}>{t.name}</button>
                   <FormDots results={t.form.slice(0, 5).map((f) => f.result)} />
                   <StarButton active={favorites.includes(t.id)} onToggle={() => toggleFavorite(t.id)}
                     label={favorites.includes(t.id) ? `Retirer ${t.name} des favoris` : `Ajouter ${t.name} aux favoris`} />

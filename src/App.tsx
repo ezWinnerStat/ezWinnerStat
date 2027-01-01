@@ -1,8 +1,8 @@
 // Coquille de l'app : navigation (onglets bas mobile, barre latérale ordinateur),
 // routage par hash (compatible GitHub Pages), favoris et réglages persistés.
 import { useCallback, useEffect, useState } from 'react';
-import type { Match, Team } from './types';
-import { statsService } from './services/statsService';
+import type { DataMeta, Match, Team } from './types';
+import { loadDataset } from './services/statsService';
 import Home from './screens/Home';
 import AccueilScreen from './screens/AccueilScreen';
 import MatchScreen from './screens/MatchScreen';
@@ -58,6 +58,10 @@ export default function App() {
   const [route, setRoute] = useState(() => window.location.hash || '#/');
   const [teams, setTeams] = useState<Team[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [meta, setMeta] = useState<DataMeta | null>(null);
+  const [loadState, setLoadState] = useState<'chargement' | 'pret' | 'erreur'>('chargement');
+  const [loadError, setLoadError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [favorites, setFavorites] = useLocalStorage<string[]>('ezwinnerstat:favoris', []);
   const [theme, setTheme] = useLocalStorage<Theme>('ezwinnerstat:theme', 'sombre');
   const [textSize, setTextSize] = useLocalStorage<TextSize>('ezwinnerstat:texte', 'normal');
@@ -69,9 +73,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    statsService.getTeams().then(setTeams);
-    statsService.getUpcomingMatches().then(setMatches);
-  }, []);
+    let cancelled = false;
+    setLoadState('chargement');
+    loadDataset()
+      .then((dataset) => {
+        if (cancelled) return;
+        setMeta(dataset.meta);
+        setTeams(dataset.teams);
+        setMatches(dataset.matches);
+        setLoadState('pret');
+      })
+      .catch((e: Error) => {
+        if (cancelled) return;
+        setLoadError(e.message);
+        setLoadState('erreur');
+      });
+    return () => { cancelled = true; };
+  }, [reloadTick]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'clair');
@@ -93,17 +111,17 @@ export default function App() {
   if (matchId && match) {
     const home = teams.find((t) => t.id === match.homeId)!;
     const away = teams.find((t) => t.id === match.awayId)!;
-    screen = <MatchScreen match={match} home={home} away={away} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+    screen = <MatchScreen meta={meta!} match={match} home={home} away={away} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (teamId && team) {
-    screen = <TeamScreen team={team} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+    screen = <TeamScreen meta={meta!} team={team} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (route.startsWith('#/favoris')) {
     screen = <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (route.startsWith('#/infos')) {
-    screen = <Infos go={go} />;
+    screen = <Infos meta={meta!} go={go} />;
   } else if (route.startsWith('#/reglages')) {
-    screen = <Settings theme={theme} setTheme={setTheme} textSize={textSize} setTextSize={setTextSize} isDemo={statsService.isDemo} />;
+    screen = <Settings theme={theme} setTheme={setTheme} textSize={textSize} setTextSize={setTextSize} meta={meta!} />;
   } else {
-    screen = <Home teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+    screen = <Home meta={meta!} teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   }
 
   const navButton = (tab: (typeof TABS)[number], vertical: boolean) => (
@@ -120,6 +138,26 @@ export default function App() {
   const inShell = !matchId && !teamId && !route.startsWith('#/reglages');
   const shellHashes = ['#/', '#/favoris', '#/infos'];
 
+  if (loadState !== 'pret' || !meta) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 text-center">
+        <p className="text-2xl font-extrabold">ezWinnerStat</p>
+        {loadState === 'chargement' ? (
+          <p className="mt-3" style={{ color: 'var(--muted)' }} role="status">Chargement des matchs…</p>
+        ) : (
+          <>
+            <p className="mt-3 font-bold">Données indisponibles</p>
+            <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }} role="alert">{loadError}</p>
+            <button type="button" onClick={() => setReloadTick((n) => n + 1)}
+              className="glass tap mt-4 flex min-h-[44px] items-center justify-center px-5 py-3 font-bold">
+              Réessayer
+            </button>
+          </>
+        )}
+      </main>
+    );
+  }
+
   return (
     <>
     {inShell && (
@@ -135,11 +173,11 @@ export default function App() {
                   ⬇️ Installer ezWinnerStat sur ton téléphone
                 </button>
               )}
-              <AccueilScreen teams={teams} matches={matches} go={go} />
+              <AccueilScreen meta={meta!} teams={teams} matches={matches} go={go} />
             </> },
             { id: 'favoris', title: 'Favoris', icon: '★', content:
               <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} /> },
-            { id: 'infos', title: 'Infos', icon: 'ⓘ', content: <Infos go={go} /> },
+            { id: 'infos', title: 'Infos', icon: 'ⓘ', content: <Infos meta={meta!} go={go} /> },
           ]}
         />
       </div>

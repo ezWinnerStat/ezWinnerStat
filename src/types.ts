@@ -34,8 +34,8 @@ export type Result = 'V' | 'N' | 'D';
 
 export interface FormMatch {
   opponent: string;
-  /** Niveau de l'adversaire : contexte indispensable pour lire la forme. */
-  opponentLevel: 'Élevé' | 'Moyen' | 'Faible';
+  /** Niveau de l'adversaire ; null quand la source ne le fournit pas. */
+  opponentLevel: 'Élevé' | 'Moyen' | 'Faible' | null;
   home: boolean;
   scoreFor: number;
   scoreAgainst: number;
@@ -50,21 +50,33 @@ export interface Team {
   /** Couleur d'identité du club (pastille), pas une couleur d'accent UI. */
   color: string;
   stats: TeamStats;
-  /** 10 derniers matchs, du plus récent au plus ancien. */
+  /** Nombre réel de matchs joués utilisés pour les moyennes (0 à 5). */
+  sampleMatches?: number;
+  /** Échantillon réel par stat : une moyenne peut reposer sur moins de matchs. */
+  statSamples?: Partial<Record<keyof TeamStats, number>>;
+  /** Derniers matchs joués, du plus récent au plus ancien. */
   form: FormMatch[];
 }
 
 export interface MatchContext {
-  injuries: string[];
-  suspensions: string[];
-  fatigue: string;
+  /** null = la source ne fournit pas l'information, jamais « aucune ». */
+  injuries: string[] | null;
+  suspensions: string[] | null;
+  fatigue: string | null;
   venue: string;
+}
+
+/** Provenance du jeu de données affiché : source et date de mise à jour. */
+export interface DataMeta {
+  source: string;
+  updatedAt: string;
 }
 
 export interface Match {
   id: string;
   league: string;
-  kickoff: string;
+  /** Coup d'envoi ISO 8601, ou null si la source ne le fournit pas. */
+  kickoff: string | null;
   homeId: string;
   awayId: string;
   context: { home: MatchContext; away: MatchContext };

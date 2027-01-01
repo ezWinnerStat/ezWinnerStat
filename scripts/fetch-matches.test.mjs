@@ -1,0 +1,167 @@
+// Tests du script de données avec réponses PitchAPI simulées, fidèles aux
+// formes documentées (enveloppe data, items /stats en chaînes, tirs groupés
+// par période, advanced typé). Aucun appel réel, aucune clé.
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  averageStats, buildDataset, extractMatchTeamStats, parseStatValue, writeDatasetAtomic,
+} from './fetch-matches.mjs';
+
+const A = { id: 't_A', name: 'Alpha FC' };
+const B = { id: 't_B', name: 'Beta United' };
+const C = { id: 't_C', name: 'Gamma City' };
+const league = { id: 'l_1', name: 'Ligue Test' };
+
+const upcoming = {
+  id: 'm_next', league, home_team: A, away_team: B,
+  score_home: null, score_away: null, status: 'not_started', time_utc: '2027-01-03T20:00:00Z',
+};
+const played1 = {
+  id: 'm_p1', league, home_team: A, away_team: C,
+  score_home: 2, score_away: 1, status: 'finished', time_utc: '2026-12-30T20:00:00Z',
+};
+const played2 = {
+  id: 'm_p2', league, home_team: B, away_team: A,
+  score_home: 0, score_away: 0, status: 'finished', time_utc: '2026-12-28T20:00:00Z',
+};
+
+const statsFor = (npxg, big, sot) => ({
+  match_id: 'x', home_team: A, away_team: C,
+  periods: [{
+    period: 'All',
+    groups: [
+      { group_name: 'Expected goals', items: [{ key: 'npxg', title: 'NPxG', home: String(npxg[0]), away: String(npxg[1]), format_type: 'double' }] },
+      { group_name: 'Big chances', items: [{ key: 'big_chances', title: 'Big chances', home: String(big[0]), away: String(big[1]), format_type: 'integer' }] },
+      { group_name: 'Shots', items: [{ key: 'shots_on_target', title: 'Shots on target', home: String(sot[0]), away: String(sot[1]), format_type: 'integer' }] },
+    ],
+  }],
+});
+
+const shot = (team_id, situation, expected_goals, is_inside_box, is_on_target) => ({
+  id: `s_${team_id}_${situation}_${expected_goals}`, team_id, situation, expected_goals,
+  is_inside_box, is_on_target, x: 95, y: 34, shot_type: 'RightFoot', minute: 10, event_type: 'Miss',
+  player: { id: 'p_1', name: 'Joueur Test' }, is_blocked: false, is_own_goal: false, is_saved_off_line: false,
+});
+
+const shots1 = {
+  match_id: 'm_p1',
+  periods: [{
+    period: 'FirstHalf',
+    shots: [
+      shot('t_A', 'RegularPlay', 0.4, true, true),
+      shot('t_A', 'FromCorner', 0.2, true, false),
+      shot('t_A', 'Penalty', 0.76, true, true),
+      shot('t_C', 'FreeKick', 0.1, false, true),
+    ],
+  }],
+};
+const shots2 = {
+  match_id: 'm_p2',
+  periods: [{ period: 'FirstHalf', shots: [shot('t_B', 'SetPiece', 0.3, true, true), shot('t_A', 'RegularPlay', 0.5, false, false)] }],
+};
+
+const advancedFor = ([home, away]) => ({
+  match_id: 'x',
+  teams: [home, away].map(([team, ppda, tilt, poss, box, high]) => ({
+    team: { id: team.id, name: team.name }, actions: 800,
+    defending: { ppda, high_turnovers: high },
+    territory: { field_tilt: tilt, possession_pct: poss, box_entries: box },
+  })),
+});
+
+function mockFetchJson(path) {
+  const routes = {
+    '/date/2027-01-02?status=upcoming': { date: '2027-01-02', matches: [upcoming] },
+    '/date/2027-01-01': { date: '2027-01-01', matches: [] },
+    '/date/2026-12-31': { date: '2026-12-31', matches: [] },
+    '/date/2026-12-30': { date: '2026-12-30', matches: [played1] },
+    '/date/2026-12-29': { date: '2026-12-29', matches: [] },
+    '/date/2026-12-28': { date: '2026-12-28', matches: [played2] },
+    '/matches/m_p1/stats': statsFor([1.6, 0.7], [3, 1], [5, 2]),
+    '/matches/m_p1/shots': shots1,
+    '/matches/m_p1/advanced': advancedFor([[A, 9.5, 0.62, 58, 24, 7], [C, 12.1, 0.38, 42, 11, 3]]),
+    '/matches/m_p2/stats': statsFor([0.8, 1.1], [1, 2], [2, 4]),
+    '/matches/m_p2/shots': shots2,
+    // m_p2 jamais noté : advanced absent, stats avancées null, pas d'échec.
+  };
+  if (path === '/matches/m_p2/advanced') {
+    const e = new Error('analytics unavailable'); e.status = 404; e.code = 'ANALYTICS_UNAVAILABLE';
+    return Promise.reject(e);
+  }
+  if (path in routes) return Promise.resolve(routes[path]);
+  if (path.startsWith('/date/')) return Promise.resolve({ date: path.slice(6, 16), matches: [] });
+  return Promise.reject(new Error(`Route simulée inconnue : ${path}`));
+}
+
+test('parseStatValue lit les chaînes /stats et refuse le vide', () => {
+  assert.equal(parseStatValue('12 (54%)'), 12);
+  assert.equal(parseStatValue('1.85'), 1.85);
+  assert.equal(parseStatValue(''), null);
+  assert.equal(parseStatValue(null), null);
+});
+
+test('extractMatchTeamStats : concédé = adversaire, CPA calculé, entrées surface approchées', () => {
+  const out = extractMatchTeamStats(played1, {
+    statsData: statsFor([1.6, 0.7], [3, 1], [5, 2]),
+    shotsData: shots1,
+    advancedData: advancedFor([[A, 9.5, 0.62, 58, 24, 7], [C, 12.1, 0.38, 42, 11, 3]]),
+  });
+  assert.equal(out.t_A.xgFor, 1.6);
+  assert.equal(out.t_A.xgAgainst, 0.7);
+  assert.equal(out.t_A.shotsInBox, 3);
+  assert.equal(out.t_A.setPieceXgFor, 0.2);
+  assert.equal(out.t_A.setPieceXgAgainst, 0.1);
+  assert.equal(out.t_A.touchesInBox, 24);
+  assert.equal(out.t_A.fieldTilt, 62);
+  assert.equal(out.t_A.possession, 58);
+});
+
+test('averageStats ignore les null et compte les échantillons', () => {
+  const { stats, samples } = averageStats([
+    { xgFor: 2, ppda: 10 }, { xgFor: 1, ppda: null },
+  ]);
+  assert.equal(stats.xgFor, 1.5);
+  assert.equal(samples.xgFor, 2);
+  assert.equal(stats.ppda, 10);
+  assert.equal(samples.ppda, 1);
+  assert.equal(stats.possession, null);
+});
+
+test('buildDataset simulé : moyennes 5 derniers, nombre réel, contexte non disponible', async () => {
+  const dataset = await buildDataset({
+    fetchJson: mockFetchJson, startDate: '2027-01-02', days: 1, historyDays: 10,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.equal(dataset.source, 'PitchAPI');
+  assert.equal(dataset.updatedAt, '2027-01-02T12:00:00.000Z');
+  assert.equal(dataset.matches.length, 1);
+  const alpha = dataset.teams.find((t) => t.id === 't_A');
+  const beta = dataset.teams.find((t) => t.id === 't_B');
+  assert.equal(alpha.sampleMatches, 2); // moins de 5 : nombre réel indiqué
+  assert.equal(beta.sampleMatches, 1);
+  assert.equal(alpha.stats.xgFor, 1.35); // (1,6 domicile + 1,1 extérieur) / 2
+  assert.equal(alpha.stats.xgAgainst, 0.75); // adversaires : 0,7 puis 0,8
+  assert.equal(alpha.stats.ppda, 9.5); // m_p2 sans advanced : échantillon 1
+  assert.equal(alpha.statSamples.ppda, 1);
+  assert.equal(beta.stats.ppda, null); // aucun échantillon : null, jamais inventé
+  assert.equal(alpha.form[0].result, 'V');
+  assert.equal(alpha.form[0].opponentLevel, null);
+  assert.equal(dataset.matches[0].context.home.injuries, null);
+  assert.equal(dataset.matches[0].context.away.fatigue, null);
+});
+
+test('échec réseau : aucun écrasement du fichier valide', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ezwinnerstat-'));
+  const out = join(dir, 'matches.json');
+  await writeFile(out, '{"valide":true}\n');
+  await assert.rejects(buildDataset({
+    fetchJson: () => Promise.reject(new Error('quota')),
+    startDate: '2027-01-02', days: 1,
+  }));
+  assert.equal(await readFile(out, 'utf8'), '{"valide":true}\n');
+  await writeDatasetAtomic(out, { schemaVersion: 1, source: 'PitchAPI', teams: [], matches: [] });
+  assert.match(await readFile(out, 'utf8'), /PitchAPI/);
+});

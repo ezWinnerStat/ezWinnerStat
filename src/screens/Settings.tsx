@@ -1,5 +1,6 @@
 // Écran Réglages : thème, taille du texte, source de données.
-import { DemoBadge } from '../components/ui';
+import { DataBadge } from '../components/ui';
+import type { DataMeta } from '../types';
 
 export type Theme = 'sombre' | 'clair';
 export type TextSize = 'petit' | 'normal' | 'grand';
@@ -9,7 +10,7 @@ interface Props {
   setTheme: (t: Theme) => void;
   textSize: TextSize;
   setTextSize: (s: TextSize) => void;
-  isDemo: boolean;
+  meta: DataMeta;
 }
 
 function Choice<T extends string>({ label, value, options, onChange }: {
@@ -31,7 +32,7 @@ function Choice<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-export default function Settings({ theme, setTheme, textSize, setTextSize, isDemo }: Props) {
+export default function Settings({ theme, setTheme, textSize, setTextSize, meta }: Props) {
   return (
     <div className="screen-in">
       <h1 className="text-3xl font-extrabold tracking-tight">Réglages</h1>
@@ -43,11 +44,9 @@ export default function Settings({ theme, setTheme, textSize, setTextSize, isDem
           options={[{ value: 'petit', label: 'Petit' }, { value: 'normal', label: 'Normal' }, { value: 'grand', label: 'Grand' }]} />
         <div className="glass p-4">
           <p className="font-bold">Source de données</p>
-          <div className="mt-2">{isDemo ? <DemoBadge /> : <span>API connectée</span>}</div>
+          <div className="mt-2"><DataBadge meta={meta} /></div>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-            {isDemo
-              ? 'Les chiffres affichés sont fictifs, pour valider l’interface. Une vraie API se branchera dans le service de données, sans changer les écrans. Aucune clé secrète ne sera mise dans le code du navigateur.'
-              : 'Données réelles via l’API branchée dans le service de données.'}
+            {'Données réelles générées par le script de récupération. Aucune clé secrète dans le navigateur : elle reste côté script.'}
           </p>
         </div>
         <div className="glass p-4">

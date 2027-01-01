@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "data": "node scripts/fetch-matches.mjs",
+    "test:data": "node --test scripts/fetch-matches.test.mjs"
   },
   "keywords": [],
   "author": "",

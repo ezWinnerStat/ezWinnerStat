@@ -1,10 +1,11 @@
 // Écran Match : comparaison des 2 équipes sur les 10 stats de Dawells.
 // Barres comparatives, définitions en une ligne, contexte, indication honnête.
-import type { Match, Team } from '../types';
+import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
-import { DemoBadge, FormDots, StarButton, TeamBadge, fmt } from '../components/ui';
+import { DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
 
 interface Props {
+  meta: DataMeta;
   match: Match;
   home: Team;
   away: Team;
@@ -26,7 +27,7 @@ function betterSide(def: StatDef, a: number | null, b: number | null): 0 | 1 | -
   return homeBetter ? 0 : 1;
 }
 
-export default function MatchScreen({ match, home, away, favorites, toggleFavorite, go }: Props) {
+export default function MatchScreen({ meta, match, home, away, favorites, toggleFavorite, go }: Props) {
   // Indication pondérée : le rang 1 vaut 10 points, le rang 10 vaut 1 point.
   // Les lignes « pour / contre » d'un même rang se partagent ses points.
   let homeScore = 0, awayScore = 0, compared = 0;
@@ -48,8 +49,8 @@ export default function MatchScreen({ match, home, away, favorites, toggleFavori
     <div className="screen-in">
       <button type="button" onClick={() => go('#/')} className="tap mb-4 font-semibold" style={{ color: 'var(--accent)' }}>← Matchs</button>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>{match.league} · {match.kickoff}</p>
-        <DemoBadge />
+        <p className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>{match.league} · {formatKickoff(match.kickoff)}</p>
+        <DataBadge meta={meta} />
       </div>
 
       <div className="glass mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-4">
@@ -77,6 +78,10 @@ export default function MatchScreen({ match, home, away, favorites, toggleFavori
         </p>
       </div>
 
+      <p className="mt-3 text-sm" style={{ color: 'var(--muted)' }}>
+        Moyennes sur les derniers matchs joués : {home.name} {home.sampleMatches ?? home.form.length} match{(home.sampleMatches ?? home.form.length) > 1 ? 's' : ''},
+        {' '}{away.name} {away.sampleMatches ?? away.form.length} match{(away.sampleMatches ?? away.form.length) > 1 ? 's' : ''} (5 maximum).
+      </p>
       <h2 className="mb-3 mt-6 text-lg font-bold">Les 10 stats, par priorité</h2>
       <div className="glass divide-y p-2" style={{ borderColor: 'var(--border)' }}>
         {groups.map((rank) => (
@@ -127,10 +132,10 @@ export default function MatchScreen({ match, home, away, favorites, toggleFavori
             <p className="mb-2 flex items-center gap-2 font-bold"><TeamBadge team={t} size={28} /> {t.name}</p>
             <ul className="space-y-1.5 text-sm" style={{ color: 'var(--muted)' }}>
               <li>🏟️ {c.venue}</li>
-              <li>🔋 Fatigue : {c.fatigue}</li>
-              <li>🩹 Blessures : {c.injuries.length ? c.injuries.join(', ') : 'aucune signalée'}</li>
-              <li>🟥 Suspensions : {c.suspensions.length ? c.suspensions.join(', ') : 'aucune'}</li>
-              <li>📈 Adversaires récents : {t.form.slice(0, 5).map((f) => `${f.opponent} (${f.opponentLevel.toLowerCase()})`).join(', ')}</li>
+              <li>🔋 Fatigue : {c.fatigue ?? 'Non disponible'}</li>
+              <li>🩹 Blessures : {c.injuries === null ? 'Non disponible' : c.injuries.length ? c.injuries.join(', ') : 'aucune signalée'}</li>
+              <li>🟥 Suspensions : {c.suspensions === null ? 'Non disponible' : c.suspensions.length ? c.suspensions.join(', ') : 'aucune'}</li>
+              <li>📈 Adversaires récents : {t.form.length ? t.form.slice(0, 5).map((f) => f.opponent).join(', ') : 'Non disponible'}</li>
             </ul>
           </div>
         ))}
