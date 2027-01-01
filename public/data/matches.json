@@ -1,29 +1,29 @@
 {
   "schemaVersion": 1,
   "source": "PitchAPI",
-  "updatedAt": "2027-01-01T22:24:47.096Z",
+  "updatedAt": "2027-01-01T22:35:29.160Z",
   "teams": [
     {
-      "id": "t_2tSgyi",
-      "name": "Dundee FC",
-      "short": "DF",
-      "league": "Premiership",
+      "id": "t_3hHFSY",
+      "name": "Wellington Phoenix",
+      "short": "WP",
+      "league": "A-League",
       "color": "#3a3a3c",
       "stats": {
-        "xgFor": 0.884,
-        "xgAgainst": 1.486,
-        "bigChancesFor": 0.6,
-        "bigChancesAgainst": 1.8,
-        "shotsOnTargetFor": 6.6,
-        "shotsOnTargetAgainst": 7.6,
-        "shotsInBox": 7,
-        "touchesInBox": 5.2,
-        "ppda": 14.778,
-        "fieldTilt": 37.62,
-        "highRecoveries": 9.6,
-        "setPieceXgFor": 0.37,
-        "setPieceXgAgainst": 0.422,
-        "possession": 44.48
+        "xgFor": 1.454,
+        "xgAgainst": 1.69,
+        "bigChancesFor": 3.2,
+        "bigChancesAgainst": 3,
+        "shotsOnTargetFor": 7.8,
+        "shotsOnTargetAgainst": 7.8,
+        "shotsInBox": 9.4,
+        "touchesInBox": 9.6,
+        "ppda": 14.748,
+        "fieldTilt": 44.44,
+        "highRecoveries": 10.6,
+        "setPieceXgFor": 0.374,
+        "setPieceXgAgainst": 0.488,
+        "possession": 43.08
       },
       "statSamples": {
         "xgFor": 5,
@@ -44,126 +44,126 @@
       "sampleMatches": 5,
       "form": [
         {
-          "opponent": "Rangers",
-          "opponentLevel": null,
-          "home": false,
-          "scoreFor": 0,
-          "scoreAgainst": 3,
-          "result": "D"
-        },
-        {
-          "opponent": "St. Mirren",
-          "opponentLevel": null,
-          "home": true,
-          "scoreFor": 3,
-          "scoreAgainst": 2,
-          "result": "V"
-        },
-        {
-          "opponent": "Motherwell",
-          "opponentLevel": null,
-          "home": false,
-          "scoreFor": 0,
-          "scoreAgainst": 2,
-          "result": "D"
-        },
-        {
-          "opponent": "Kilmarnock",
-          "opponentLevel": null,
-          "home": false,
-          "scoreFor": 1,
-          "scoreAgainst": 3,
-          "result": "D"
-        },
-        {
-          "opponent": "Falkirk",
-          "opponentLevel": null,
-          "home": true,
-          "scoreFor": 1,
-          "scoreAgainst": 0,
-          "result": "V"
-        }
-      ]
-    },
-    {
-      "id": "t_1MaGFI",
-      "name": "Dundee United",
-      "short": "DU",
-      "league": "Premiership",
-      "color": "#3a3a3c",
-      "stats": {
-        "xgFor": 1.236,
-        "xgAgainst": 1.82,
-        "bigChancesFor": 1.2,
-        "bigChancesAgainst": 2.2,
-        "shotsOnTargetFor": 10.2,
-        "shotsOnTargetAgainst": 12.2,
-        "shotsInBox": 10.4,
-        "touchesInBox": 16,
-        "ppda": 11,
-        "fieldTilt": 51.32,
-        "highRecoveries": 9.8,
-        "setPieceXgFor": 0.408,
-        "setPieceXgAgainst": 0.692,
-        "possession": 56.84
-      },
-      "statSamples": {
-        "xgFor": 5,
-        "xgAgainst": 5,
-        "bigChancesFor": 5,
-        "bigChancesAgainst": 5,
-        "shotsOnTargetFor": 5,
-        "shotsOnTargetAgainst": 5,
-        "shotsInBox": 5,
-        "touchesInBox": 5,
-        "ppda": 5,
-        "fieldTilt": 5,
-        "highRecoveries": 5,
-        "setPieceXgFor": 5,
-        "setPieceXgAgainst": 5,
-        "possession": 5
-      },
-      "sampleMatches": 5,
-      "form": [
-        {
-          "opponent": "Celtic",
-          "opponentLevel": null,
-          "home": true,
-          "scoreFor": 1,
-          "scoreAgainst": 2,
-          "result": "D"
-        },
-        {
-          "opponent": "Falkirk",
-          "opponentLevel": null,
-          "home": false,
-          "scoreFor": 1,
-          "scoreAgainst": 0,
-          "result": "V"
-        },
-        {
-          "opponent": "Kilmarnock",
-          "opponentLevel": null,
-          "home": true,
-          "scoreFor": 1,
-          "scoreAgainst": 0,
-          "result": "V"
-        },
-        {
-          "opponent": "St. Mirren",
-          "opponentLevel": null,
-          "home": true,
-          "scoreFor": 0,
-          "scoreAgainst": 2,
-          "result": "D"
-        },
-        {
-          "opponent": "Aberdeen",
+          "opponent": "Melbourne Victory",
           "opponentLevel": null,
           "home": false,
           "scoreFor": 2,
           "scoreAgainst": 1,
           "result": "V"
+        },
+        {
+          "opponent": "Auckland FC",
+          "opponentLevel": null,
+          "home": true,
+          "scoreFor": 1,
+          "scoreAgainst": 3,
+          "result": "D"
+        },
+        {
+          "opponent": "Western Sydney Wanderers FC",
+          "opponentLevel": null,
+          "home": false,
+          "scoreFor": 6,
+          "scoreAgainst": 1,
+          "result": "V"
+        },
+        {
+          "opponent": "Adelaide United",
+          "opponentLevel": null,
+          "home": true,
+          "scoreFor": 2,
+          "scoreAgainst": 1,
+          "result": "V"
+        },
+        {
+          "opponent": "Macarthur FC",
+          "opponentLevel": null,
+          "home": true,
+          "scoreFor": 1,
+          "scoreAgainst": 2,
+          "result": "D"
+        }
+      ]
+    },
+    {
+      "id": "t_4Y0MzA",
+      "name": "Newcastle Jets",
+      "short": "NJ",
+      "league": "A-League",
+      "color": "#3a3a3c",
+      "stats": {
+        "xgFor": 1.59,
+        "xgAgainst": 2.05,
+        "bigChancesFor": 3,
+        "bigChancesAgainst": 3.6,
+        "shotsOnTargetFor": 9,
+        "shotsOnTargetAgainst": 10,
+        "shotsInBox": 9.4,
+        "touchesInBox": 12.6,
+        "ppda": 7.52,
+        "fieldTilt": 56.72,
+        "highRecoveries": 9,
+        "setPieceXgFor": 0.34,
+        "setPieceXgAgainst": 0.334,
+        "possession": 59.56
+      },
+      "statSamples": {
+        "xgFor": 5,
+        "xgAgainst": 5,
+        "bigChancesFor": 5,
+        "bigChancesAgainst": 5,
+        "shotsOnTargetFor": 5,
+        "shotsOnTargetAgainst": 5,
+        "shotsInBox": 5,
+        "touchesInBox": 5,
+        "ppda": 5,
+        "fieldTilt": 5,
+        "highRecoveries": 5,
+        "setPieceXgFor": 5,
+        "setPieceXgAgainst": 5,
+        "possession": 5
+      },
+      "sampleMatches": 5,
+      "form": [
+        {
+          "opponent": "Western Sydney Wanderers FC",
+          "opponentLevel": null,
+          "home": false,
+          "scoreFor": 2,
+          "scoreAgainst": 4,
+          "result": "D"
+        },
+        {
+          "opponent": "Adelaide United",
+          "opponentLevel": null,
+          "home": false,
+          "scoreFor": 1,
+          "scoreAgainst": 1,
+          "result": "N"
+        },
+        {
+          "opponent": "Melbourne Victory",
+          "opponentLevel": null,
+          "home": false,
+          "scoreFor": 1,
+          "scoreAgainst": 2,
+          "result": "D"
+        },
+        {
+          "opponent": "Perth Glory",
+          "opponentLevel": null,
+          "home": false,
+          "scoreFor": 1,
+          "scoreAgainst": 2,
+          "result": "D"
+        },
+        {
+          "opponent": "Wellington Phoenix",
+          "opponentLevel": null,
+          "home": true,
+          "scoreFor": 0,
+          "scoreAgainst": 3,
+          "result": "D"
         }
       ]
     },
@@ -6566,11 +6566,11 @@
   ],
   "matches": [
     {
-      "id": "m_25lmwI",
-      "league": "Premiership",
-      "kickoff": "2027-01-02T12:30:00Z",
-      "homeId": "t_2tSgyi",
-      "awayId": "t_1MaGFI",
+      "id": "m_3EvHSH",
+      "league": "A-League",
+      "kickoff": "2027-01-02T04:00:00Z",
+      "homeId": "t_3hHFSY",
+      "awayId": "t_4Y0MzA",
       "context": {
         "home": {
           "injuries": null,
