@@ -29,7 +29,28 @@ const TABS = [
   { hash: '#/reglages', label: 'Réglages', icon: '⚙️' },
 ];
 
+// Invite d'installation PWA : le bouton n'apparaît que si le navigateur la propose.
+type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+function useInstallPrompt() {
+  const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setPromptEvent(e as InstallPromptEvent); };
+    const onInstalled = () => setPromptEvent(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+  }, []);
+  const install = useCallback(async () => {
+    if (!promptEvent) return;
+    await promptEvent.prompt();
+    await promptEvent.userChoice;
+    setPromptEvent(null);
+  }, [promptEvent]);
+  return { canInstall: !!promptEvent, install };
+}
+
 export default function App() {
+  const { canInstall, install } = useInstallPrompt();
   const [route, setRoute] = useState(() => window.location.hash || '#/');
   const [teams, setTeams] = useState<Team[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
@@ -97,7 +118,16 @@ export default function App() {
         {TABS.map((t) => navButton(t, true))}
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-10">{screen}</main>
+      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-10">
+        {canInstall && (
+          <button type="button" onClick={install}
+            className="glass tap mb-4 flex w-full items-center justify-center gap-2 px-4 py-3 font-bold"
+            style={{ color: 'var(--accent)' }}>
+            ⬇️ Installer ezWinnerStat sur ton téléphone
+          </button>
+        )}
+        {screen}
+      </main>
 
       {/* Mobile : barre d'onglets en bas, effet verre */}
       <nav className="glass glass-strong fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">

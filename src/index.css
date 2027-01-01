@@ -3,14 +3,14 @@
 /* Thème ezWinnerStat — très sombre brillant, inspiré iOS, une couleur d'accent.
    Choix Dawells 2027-01-01 : noir profond + néon blanc, monochrome noir et blanc, jamais mat ni éclairci. */
 :root {
-  --bg: #060606;
-  --bg-deep: #010204;
-  --bg-glow: rgba(255, 255, 255, 0.14);
-  --bg-glow-2: rgba(255, 255, 255, 0.07);
+  --bg: #020202;
+  --bg-deep: #000000;
+  --bg-glow: rgba(255, 255, 255, 0.10);
+  --bg-glow-2: rgba(255, 255, 255, 0.05);
   --text: #ffffff;
   --muted: #b8b8b8;
-  --glass: rgba(22, 22, 22, 0.55);
-  --glass-strong: rgba(42, 42, 42, 0.62);
+  --glass: rgba(14, 14, 14, 0.62);
+  --glass-strong: rgba(30, 30, 30, 0.68);
   --border: rgba(255, 255, 255, 0.32);
   --accent: #ffffff;
   --on-accent: #000000;
