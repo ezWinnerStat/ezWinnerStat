@@ -4,6 +4,8 @@ import type { TeamStats } from '../types';
 
 export interface StatDef {
   key: keyof TeamStats;
+  /** Rang de priorité (1 = la plus importante). Les lignes « pour / contre » partagent le même rang. */
+  rank: number;
   label: string;
   /** Définition joueur en une ligne, affichée sous le libellé. */
   hint: string;
@@ -13,18 +15,18 @@ export interface StatDef {
 }
 
 export const STAT_DEFS: StatDef[] = [
-  { key: 'xgFor', label: 'xG créés', hint: 'Qualité des occasions créées (idéalement hors penalties)', digits: 2 },
-  { key: 'xgAgainst', label: 'xG concédés', hint: 'Qualité des occasions concédées — plus bas, mieux c’est', digits: 2, lowerBetter: true },
-  { key: 'bigChancesFor', label: 'Grosses occasions créées', hint: 'Occasions franches créées, par match', digits: 1 },
-  { key: 'bigChancesAgainst', label: 'Grosses occasions concédées', hint: 'Occasions franches concédées — plus bas, mieux c’est', digits: 1, lowerBetter: true },
-  { key: 'shotsOnTargetFor', label: 'Tirs cadrés', hint: 'Tirs cadrés créés, par match', digits: 1 },
-  { key: 'shotsOnTargetAgainst', label: 'Tirs cadrés subis', hint: 'Tirs cadrés subis — plus bas, mieux c’est', digits: 1, lowerBetter: true },
-  { key: 'shotsInBox', label: 'Tirs dans la surface', hint: 'L’équipe arrive dans les zones dangereuses', digits: 1 },
-  { key: 'touchesInBox', label: 'Touches surface adverse', hint: 'Pression offensive réelle, par match', digits: 1 },
-  { key: 'ppda', label: 'PPDA (pressing)', hint: 'Passes adverses permises par action défensive — plus bas = pressing plus fort', digits: 1, lowerBetter: true },
-  { key: 'fieldTilt', label: 'Field tilt', hint: 'Part des passes dans le dernier tiers : domination territoriale', digits: 0, suffix: ' %' },
-  { key: 'highRecoveries', label: 'Balles récupérées haut', hint: 'Surtout celles qui mènent à un tir', digits: 1 },
-  { key: 'setPieceXgFor', label: 'xG coups de pied arrêtés', hint: 'xG créé sur corners et coups francs', digits: 2 },
-  { key: 'setPieceXgAgainst', label: 'xG CPA concédé', hint: 'xG concédé sur corners et coups francs — plus bas, mieux c’est', digits: 2, lowerBetter: true },
-  { key: 'possession', label: 'Possession', hint: 'Style de jeu : seule, elle prédit mal le vainqueur', digits: 0, suffix: ' %' },
+  { key: 'xgFor', rank: 1, label: 'xG créés', hint: 'Qualité des occasions créées (idéalement hors penalties)', digits: 2 },
+  { key: 'xgAgainst', rank: 1, label: 'xG concédés', hint: 'Qualité des occasions concédées — plus bas, mieux c’est', digits: 2, lowerBetter: true },
+  { key: 'bigChancesFor', rank: 2, label: 'Grosses occasions créées', hint: 'Occasions franches créées, par match', digits: 1 },
+  { key: 'bigChancesAgainst', rank: 2, label: 'Grosses occasions concédées', hint: 'Occasions franches concédées — plus bas, mieux c’est', digits: 1, lowerBetter: true },
+  { key: 'shotsOnTargetFor', rank: 3, label: 'Tirs cadrés', hint: 'Tirs cadrés créés, par match', digits: 1 },
+  { key: 'shotsOnTargetAgainst', rank: 3, label: 'Tirs cadrés subis', hint: 'Tirs cadrés subis — plus bas, mieux c’est', digits: 1, lowerBetter: true },
+  { key: 'shotsInBox', rank: 4, label: 'Tirs dans la surface', hint: 'L’équipe arrive dans les zones dangereuses', digits: 1 },
+  { key: 'touchesInBox', rank: 5, label: 'Touches surface adverse', hint: 'Pression offensive réelle, par match', digits: 1 },
+  { key: 'ppda', rank: 6, label: 'PPDA (pressing)', hint: 'Passes adverses permises par action défensive — plus bas = pressing plus fort', digits: 1, lowerBetter: true },
+  { key: 'fieldTilt', rank: 7, label: 'Field tilt', hint: 'Part des passes dans le dernier tiers : domination territoriale', digits: 0, suffix: ' %' },
+  { key: 'highRecoveries', rank: 8, label: 'Balles récupérées haut', hint: 'Surtout celles qui mènent à un tir', digits: 1 },
+  { key: 'setPieceXgFor', rank: 9, label: 'xG coups de pied arrêtés', hint: 'xG créé sur corners et coups francs', digits: 2 },
+  { key: 'setPieceXgAgainst', rank: 9, label: 'xG CPA concédé', hint: 'xG concédé sur corners et coups francs — plus bas, mieux c’est', digits: 2, lowerBetter: true },
+  { key: 'possession', rank: 10, label: 'Possession', hint: 'Style de jeu : seule, elle prédit mal le vainqueur', digits: 0, suffix: ' %' },
 ];

@@ -27,14 +27,22 @@ function betterSide(def: StatDef, a: number | null, b: number | null): 0 | 1 | -
 }
 
 export default function MatchScreen({ match, home, away, favorites, toggleFavorite, go }: Props) {
-  // Indication : nombre de catégories où chaque équipe mène. Pas une promesse.
-  let homeLeads = 0, awayLeads = 0;
+  // Indication pondérée : le rang 1 vaut 10 points, le rang 10 vaut 1 point.
+  // Les lignes « pour / contre » d'un même rang se partagent ses points.
+  let homeScore = 0, awayScore = 0, compared = 0;
   for (const def of STAT_DEFS) {
-    const side = betterSide(def, home.stats[def.key], away.stats[def.key]);
-    if (side === 0) homeLeads++;
-    if (side === 1) awayLeads++;
+    const x = home.stats[def.key], y = away.stats[def.key];
+    if (x === null || y === null) continue;
+    const weight = (11 - def.rank) / STAT_DEFS.filter((d) => d.rank === def.rank).length;
+    compared += weight;
+    const side = betterSide(def, x, y);
+    if (side === 0) homeScore += weight;
+    else if (side === 1) awayScore += weight;
+    else { homeScore += weight / 2; awayScore += weight / 2; }
   }
-  const leader = homeLeads === awayLeads ? null : homeLeads > awayLeads ? home : away;
+  const leader = homeScore === awayScore ? null : homeScore > awayScore ? home : away;
+  const pts = (n: number) => String(n).replace('.', ',');
+  const groups = [...new Set(STAT_DEFS.map((d) => d.rank))];
 
   return (
     <div className="screen-in">
@@ -60,22 +68,27 @@ export default function MatchScreen({ match, home, away, favorites, toggleFavori
       <div className="glass mt-3 p-4" role="note">
         <p className="font-bold">🧭 Indication, pas une promesse</p>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          {leader
-            ? `${leader.name} mène dans ${Math.max(homeLeads, awayLeads)} catégories statistiques contre ${Math.min(homeLeads, awayLeads)} sur les moyennes récentes. `
-            : `Les deux équipes se partagent les catégories statistiques (${homeLeads} partout). `}
+          {compared === 0
+            ? 'Données insuffisantes : aucune stat comparable. '
+            : leader
+            ? `Avantage statistique pondéré : ${leader.name}, ${pts(Math.max(homeScore, awayScore))} points contre ${pts(Math.min(homeScore, awayScore))}, sur ${pts(compared)} comparables. `
+            : `Égalité pondérée : ${pts(homeScore)} points chacun. `}
           Ça décrit des tendances, ça ne promet aucun vainqueur : un match se joue aussi sur le contexte ci-dessous.
         </p>
       </div>
 
       <h2 className="mb-3 mt-6 text-lg font-bold">Les 10 stats, par priorité</h2>
       <div className="glass divide-y p-2" style={{ borderColor: 'var(--border)' }}>
-        {STAT_DEFS.map((def) => {
+        {groups.map((rank) => (
+          <section key={rank} className="py-1" style={{ borderColor: 'var(--border)' }}>
+            <p className="px-2 pt-2 text-xs font-bold" style={{ color: 'var(--muted)' }}>Priorité {rank}</p>
+            {STAT_DEFS.filter((d) => d.rank === rank).map((def) => {
           const a = home.stats[def.key], b = away.stats[def.key];
           const [sa, sb] = shares(def, a, b);
           const side = betterSide(def, a, b);
           const missing = a === null || b === null;
           return (
-            <div key={def.key} className="px-2 py-3" style={{ borderColor: 'var(--border)' }}>
+            <div key={def.key} className="px-2 py-3">
               <div className="flex items-baseline justify-between gap-2">
                 <span className={`w-20 shrink-0 font-bold tabular-nums ${a === null ? 'text-sm' : ''}`} style={{ color: side === 0 ? 'var(--accent)' : undefined }}>
                   {fmt(a, def.digits, def.suffix)}
@@ -102,7 +115,9 @@ export default function MatchScreen({ match, home, away, favorites, toggleFavori
               )}
             </div>
           );
-        })}
+            })}
+          </section>
+        ))}
       </div>
 
       <h2 className="mb-3 mt-6 text-lg font-bold">Contexte du match</h2>
