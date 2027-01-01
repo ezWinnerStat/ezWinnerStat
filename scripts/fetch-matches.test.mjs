@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  averageStats, buildDataset, extractMatchTeamStats, parseStatValue, writeDatasetAtomic,
+  averageStats, buildDataset, extractMatchTeamStats, extractStatItems, parseStatValue, writeDatasetAtomic,
 } from './fetch-matches.mjs';
 
 const A = { id: 't_A', name: 'Alpha FC' };
@@ -164,4 +164,63 @@ test('échec réseau : aucun écrasement du fichier valide', async () => {
   assert.equal(await readFile(out, 'utf8'), '{"valide":true}\n');
   await writeDatasetAtomic(out, { schemaVersion: 1, source: 'PitchAPI', teams: [], matches: [] });
   assert.match(await readFile(out, 'utf8'), /PitchAPI/);
+});
+
+// Audit réel 2027-01-01 : périodes 1ST/2ND/FullTime, grosses occasions
+// vides en mi-temps, tirs cadrés présents partout. L'ancien code sommait
+// total + mi-temps (cadrés doublés) et empoisonnait big_chances en null.
+const statsRealShape = {
+  periods: [
+    { period: '1ST', groups: [
+      { group_name: 'Big chances', items: [{ key: 'big_chances', title: 'Big chances', home: '', away: '', format_type: 'integer' }] },
+      { group_name: 'Shots', items: [{ key: 'shots_on_target', title: 'Shots on target', home: '2', away: '1', format_type: 'integer' }] },
+    ] },
+    { period: '2ND', groups: [
+      { group_name: 'Big chances', items: [{ key: 'big_chances', title: 'Big chances', home: '', away: '', format_type: 'integer' }] },
+      { group_name: 'Shots', items: [{ key: 'shots_on_target', title: 'Shots on target', home: '2', away: '2', format_type: 'integer' }] },
+    ] },
+    { period: 'FullTime', groups: [
+      { group_name: 'Big chances', items: [{ key: 'big_chances', title: 'Big chances', home: '3', away: '1', format_type: 'integer' }] },
+      { group_name: 'Shots', items: [{ key: 'shots_on_target', title: 'Shots on target', home: '4', away: '3', format_type: 'integer' }] },
+    ] },
+  ],
+};
+
+test('extractStatItems : période totale seule, jamais doublée, big_chances lisible', () => {
+  const items = extractStatItems(statsRealShape);
+  assert.deepEqual(items.get('big_chances'), { home: 3, away: 1 });
+  assert.deepEqual(items.get('shots_on_target'), { home: 4, away: 3 }); // pas 8/6
+});
+
+test('extractStatItems : alias et titre en secours', () => {
+  const items = extractStatItems({ periods: [{ period: 'ALL', groups: [{ group_name: 'Attack', items: [
+    { key: 'bigChanceCreated', title: 'Big chances created', home: '2', away: '0', format_type: 'integer' },
+    { key: 'unknown_key', title: 'Shots on target', home: '5', away: '2', format_type: 'integer' },
+  ] }] }] });
+  assert.deepEqual(items.get('big_chances'), { home: 2, away: 0 });
+  assert.deepEqual(items.get('shots_on_target'), { home: 5, away: 2 });
+});
+
+test('garde tirs cadrés : valeur /stats > tirs totaux → recompte is_on_target', () => {
+  const out = extractMatchTeamStats(played1, {
+    statsData: statsFor([1.6, 0.7], [3, 1], [14, 11]), // total lu comme cadrés
+    shotsData: shots1, advancedData: null,
+  });
+  assert.equal(out.t_A.shotsOnTargetFor, 2); // 2 tirs cadrés réels sur 3
+  assert.equal(out.t_A.shotsOnTargetAgainst, 1);
+});
+
+test('buildDataset : coups d’envoi passés filtrés, ligue majeure prioritaire', async () => {
+  const past = { ...upcoming, id: 'm_past', time_utc: '2027-01-02T08:00:00Z' };
+  const minor = { ...upcoming, id: 'm_minor', league: { id: 'l_2', name: 'League Two' }, time_utc: '2027-01-02T15:00:00Z' };
+  const major = { ...upcoming, id: 'm_major', league: { id: 'l_3', name: 'Premier League' }, time_utc: '2027-01-02T20:00:00Z' };
+  const dataset = await buildDataset({
+    fetchJson: (path) => path.includes('status=upcoming')
+      ? Promise.resolve({ matches: [past, minor, major] })
+      : mockFetchJson(path),
+    startDate: '2027-01-02', days: 1, historyDays: 10, maxMatches: 1,
+    now: new Date('2027-01-02T12:00:00Z'),
+  });
+  assert.equal(dataset.matches.length, 1);
+  assert.equal(dataset.matches[0].id, 'm_major'); // passé exclu, majeure avant mineure
 });

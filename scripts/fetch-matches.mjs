@@ -79,28 +79,64 @@ export function parseStatValue(raw) {
   return Number.isFinite(n) ? n : null;
 }
 
+// Alias défensifs : la doc PitchAPI nomme big_chances et shots_on_target,
+// mais le libellé réel des items peut varier selon la ligue/le fournisseur.
+const STAT_KEY_ALIASES = {
+  big_chance: 'big_chances',
+  big_chances_created: 'big_chances',
+  bigchancecreated: 'big_chances',
+  clear_cut_chances: 'big_chances',
+  shots_on_goal: 'shots_on_target',
+  on_target_scoring_att: 'shots_on_target',
+};
+const canonicalStatKey = (key) => {
+  const k = String(key).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return STAT_KEY_ALIASES[k] ?? k;
+};
+
+// Étiquette de période normalisée : « FullTime », « full_time », « ALL »,
+// « 1ST », « FirstHalf »… La doc ne publie pas l'énumération exacte, donc
+// reconnaissance large. Audit réel 2027-01-01 : avec l'ancien test strict
+// ^(all|full|total|match)$, la période totale n'était pas reconnue et
+// sommée AVEC les mi-temps → tirs cadrés doublés (médiane 7,8) et
+// grosses occasions null (valeur vide en mi-temps + valeur totale = null).
+const periodLabel = (p) => String(p?.period ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const isFullPeriod = (p) => /^(all|full|fulltime|total|match|overall|ft|0)$/.test(periodLabel(p));
+const isHalfPeriod = (p) => /^(1st|2nd|firsthalf|secondhalf|1|2|half1|half2)$/.test(periodLabel(p));
+
 /**
- * Items /stats du match entier : période « All/Full/Total » si présente,
- * sinon somme des périodes (mi-temps) pour les clés demandées.
+ * Items /stats du match entier : période totale si présente (elle seule,
+ * jamais sommée aux mi-temps), sinon somme des deux mi-temps uniquement.
+ * Une valeur vide dans une période ne doit pas empoisonner une valeur
+ * lisible d'une autre période du même niveau.
  * Retourne Map clé → { home, away } (nombres ou null).
  */
 export function extractStatItems(statsData) {
   const periods = Array.isArray(statsData?.periods) ? statsData.periods : [];
-  const full = periods.find((p) => /^(all|full|total|match)$/i.test(String(p.period ?? '').trim()));
-  const chosen = full ? [full] : periods;
+  const full = periods.find(isFullPeriod);
+  const halves = periods.filter(isHalfPeriod);
+  const chosen = full ? [full] : halves.length ? halves : periods;
   const out = new Map();
   for (const period of chosen) {
     for (const group of period.groups ?? []) {
       for (const item of group.items ?? []) {
-        if (!item?.key) continue;
+        if (!item?.key && !item?.title) continue;
+        // Clé d'abord, titre en secours (« Big chances », « Shots on target »).
+        let key = canonicalStatKey(item.key ?? '');
+        if (!['npxg', 'big_chances', 'shots_on_target'].includes(key) && item.title) {
+          const byTitle = canonicalStatKey(item.title);
+          if (['big_chances', 'shots_on_target'].includes(byTitle)) key = byTitle;
+        }
         const home = parseStatValue(item.home);
         const away = parseStatValue(item.away);
-        const prev = out.get(item.key);
-        if (!prev) out.set(item.key, { home, away });
+        const prev = out.get(key);
+        if (!prev) out.set(key, { home, away });
         else {
-          out.set(item.key, {
-            home: prev.home === null || home === null ? null : prev.home + home,
-            away: prev.away === null || away === null ? null : prev.away + away,
+          // Somme des mi-temps : null seulement si les deux sont illisibles ;
+          // une mi-temps vide ne détruit pas l'autre valeur.
+          out.set(key, {
+            home: prev.home === null ? home : home === null ? prev.home : prev.home + home,
+            away: prev.away === null ? away : away === null ? prev.away : prev.away + away,
           });
         }
       }
@@ -144,6 +180,16 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
     const own = shotsOf(teamId);
     const opp = shotsOf(opponentId);
     const adv = advancedOf(teamId);
+    // Garde sémantique tirs cadrés : la doc distingue `shots` (total) et
+    // `shots_on_target` (cadrés). Si la valeur /stats dépasse le nombre
+    // total de tirs de /shots, elle ne peut pas être des cadrés (total lu
+    // à la place, ou périodes doublées) → recompter is_on_target.
+    const saneSot = (statsValue, shotList) => {
+      const counted = hasShots ? shotList.filter((s) => s.is_on_target).length : null;
+      if (statsValue === null) return counted;
+      if (hasShots && statsValue > shotList.length) return counted;
+      return statsValue;
+    };
     return {
       // 1. xG hors penalties : champ npxg, sinon somme des tirs hors Penalty.
       xgFor: pick('npxg') ?? (hasShots ? sumXg(own.filter((s) => s.situation !== 'Penalty')) : null),
@@ -152,8 +198,8 @@ export function extractMatchTeamStats(match, { statsData = null, shotsData = nul
       bigChancesFor: pick('big_chances'),
       bigChancesAgainst: pickOpp('big_chances'),
       // 3. Tirs cadrés, recoupables par is_on_target.
-      shotsOnTargetFor: pick('shots_on_target') ?? (hasShots ? own.filter((s) => s.is_on_target).length : null),
-      shotsOnTargetAgainst: pickOpp('shots_on_target') ?? (hasShots ? opp.filter((s) => s.is_on_target).length : null),
+      shotsOnTargetFor: saneSot(pick('shots_on_target'), own),
+      shotsOnTargetAgainst: saneSot(pickOpp('shots_on_target'), opp),
       // 4. Tirs dans la surface, comptés tir par tir.
       shotsInBox: hasShots ? own.filter((s) => s.is_inside_box).length : null,
       // 5. Touches surface absentes de la source : entrées dans la surface,
@@ -232,8 +278,35 @@ export async function buildDataset({
     const data = await fetchJson(`/date/${date}?status=upcoming`);
     for (const m of data?.matches ?? []) upcoming.push(m);
   }
-  upcoming.sort((a, b) => String(a.time_utc ?? '').localeCompare(String(b.time_utc ?? '')));
-  const selected = upcoming.slice(0, maxMatches);
+  // Filtre coups d'envoi passés au moment de la génération : status=upcoming
+  // renvoie aussi des matchs du jour déjà commencés (audit : 3 passés
+  // affichés « à venir »). Dédoublonnage par id au passage.
+  const seen = new Set();
+  const future = upcoming.filter((m) => {
+    if (!m?.id || seen.has(m.id)) return false;
+    seen.add(m.id);
+    const kickoff = Date.parse(m.time_utc ?? '');
+    return Number.isFinite(kickoff) && kickoff > now.getTime();
+  });
+  // Fenêtre utile : à plafond égal, les ligues majeures d'abord, puis
+  // ordre chronologique. Aucune ligue inventée, simple priorité d'affichage.
+  const MAJOR = [
+    'premier league', 'la liga', 'serie a', 'bundesliga', 'ligue 1',
+    'champions league', 'europa league', 'conference league',
+    'eredivisie', 'primeira liga', 'championship', 'ligue 2',
+    'serie b', '2. bundesliga', 'segunda division', 'fa cup',
+    'coupe de france', 'coppa italia', 'copa del rey', 'dfb pokal',
+  ];
+  const tier = (m) => {
+    const name = leagueName(m.league).toLowerCase();
+    const i = MAJOR.findIndex((major) => name === major || name.includes(major));
+    return i === -1 ? MAJOR.length : i;
+  };
+  const byKickoff = (a, b) => String(a.time_utc).localeCompare(String(b.time_utc));
+  const selected = [...future]
+    .sort((a, b) => tier(a) - tier(b) || byKickoff(a, b))
+    .slice(0, maxMatches)
+    .sort(byKickoff);
   if (!selected.length) throw new PitchApiError(`Aucun match à venir entre le ${startDate} et ${days} jour(s) : fichier existant conservé.`);
 
   const teamsById = new Map();
