@@ -1,0 +1,47 @@
+name: Données PitchAPI
+"on":
+  workflow_dispatch:
+  schedule:
+    - cron: "15 11 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: donnees-pitchapi
+  cancel-in-progress: false
+jobs:
+  donnees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer la branche
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - name: Installer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+      - name: Récupérer les données PitchAPI
+        env:
+          PITCH_KEY: ${{ secrets.PITCH_KEY }}
+        run: npm run data
+      - name: Commiter matches.json si changé
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/matches.json
+          if git diff --cached --quiet; then
+            echo "matches.json inchangé, aucun commit."
+            exit 0
+          fi
+          git commit -m "Données PitchAPI : mise à jour de matches.json"
+          git push origin "HEAD:${{ github.ref_name }}"
