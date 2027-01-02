@@ -25,8 +25,8 @@ interface Props {
   go: (hash: string) => void;
 }
 
-const glass = 'border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]';
-const cardGlass = 'border border-white/[0.09] bg-gradient-to-b from-white/[0.055] to-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,0.09)]';
+const glass = 'liquid-control';
+const cardGlass = 'liquid-card';
 
 type DayFilter = 'tous' | 'aujourdhui' | 'demain';
 
@@ -107,7 +107,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       </div>
 
       <DataAlert meta={meta} />
-      <label className={`${glass} mb-3 mt-3 flex min-h-[46px] items-center gap-2 rounded-2xl px-3.5 py-1`}>
+      <label className={`${glass} mb-3 mt-3 flex min-h-[50px] items-center gap-2 rounded-full px-4 py-1`}>
         <IconSearch className="shrink-0 text-white/60" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher une équipe ou une ligue…"
           className="w-full bg-transparent text-base text-white outline-none placeholder:text-white/40"
@@ -119,7 +119,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       </label>
 
       <div className="mb-3 space-y-2" aria-label="Filtres des matchs">
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrer par jour">
+        <div className="liquid-control liquid-segmented grid grid-cols-3" role="group" aria-label="Filtrer par jour">
           {([
             ['aujourdhui', 'Aujourd’hui'],
             ['demain', 'Demain'],
@@ -132,7 +132,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
                 type="button"
                 aria-pressed={active}
                 onClick={() => setDayFilter(value)}
-                className={`${active ? 'border border-white bg-white text-black' : `${glass} text-white`} presse min-h-[44px] rounded-full px-3 text-sm font-semibold`}
+                className={`${active ? 'liquid-segment-active' : 'text-white/75'} presse min-h-[44px] rounded-full px-3 text-sm font-semibold`}
               >
                 {label}
               </button>
@@ -140,7 +140,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
           })}
         </div>
 
-        <label className={`${glass} flex min-h-[46px] items-center gap-3 rounded-2xl px-3.5 py-1`}>
+        <label className={`${glass} flex min-h-[50px] items-center gap-3 rounded-full px-4 py-1`}>
           <span className="shrink-0 text-sm font-semibold text-white/70">Championnat</span>
           <select
             value={leagueFilter}
@@ -180,8 +180,8 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
             {hot.map(({ match: m, home, away, analysis }, i) => (
               <button key={m.id} type="button" onClick={() => onOpen(m.id)}
                 aria-label={`Analyser ${home.name} contre ${away.name}, écart marqué`}
-                className={`${cardGlass} feu presse carte-entree courbe w-full rounded-[20px] px-4 py-3 text-left`}
-                style={{ '--entree-index': Math.min(i, 5), background: '#0b0b0d' } as CSSProperties}>
+                className={`${cardGlass} feu presse carte-entree courbe w-full rounded-[26px] px-4 py-3.5 text-left`}
+                style={{ '--entree-index': Math.min(i, 5) } as CSSProperties}>
                 <span className="flex items-center justify-between gap-3">
                   <FeuBadge />
                   <span className="num shrink-0 text-[13px] font-semibold text-white/70">{formatKickoff(m.kickoff)}</span>
@@ -224,8 +224,8 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
                   {group.items.map((m, i) => (
                     <button key={m.id} type="button" onClick={() => onOpen(m.id)}
                       aria-label={`Analyser ${m.home} contre ${m.away}${m.hot ? ', écart marqué' : ''}`}
-                      className={`${cardGlass} ${m.hot ? 'feu' : ''} presse carte-entree courbe w-full rounded-[20px] px-4 py-3 text-left`}
-                      style={{ '--entree-index': Math.min(i, 5), ...(m.hot ? { background: '#0b0b0d' } : {}) } as CSSProperties}>
+                      className={`${cardGlass} ${m.hot ? 'feu' : ''} presse carte-entree courbe w-full rounded-[26px] px-4 py-3.5 text-left`}
+                      style={{ '--entree-index': Math.min(i, 5) } as CSSProperties}>
                       <span className="flex items-center justify-between gap-3 text-[12px] font-medium text-white/45">
                         <span className="flex min-w-0 items-center gap-1.5 truncate">
                           {m.favorite && <IconStar size={13} filled />}
