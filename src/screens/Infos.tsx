@@ -25,10 +25,13 @@ export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string)
           vainqueur : un match se joue aussi sur le contexte, les blessures et le jour même.
         </p>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          Le score sur 100 reprend cette pondération par priorité, total des deux équipes
-          égal à 100. La note de risque vient de l’écart entre les deux scores : 40 points
-          ou plus = Modéré 6/10, de 20 à moins de 40 = Élevé 8/10, moins de 20 = Très
-          élevé 9/10, 10 étant le plus risqué. Moins de 5 matchs, plus de 3 stats sur 10
+          Le score sur 100 est proportionnel : chaque stat partage ses points selon
+          l’écart réel entre les deux équipes, pondéré par priorité, total égal à 100.
+          Un petit écart donne un score proche de 50-50, et le score reste toujours
+          entre 20 et 80, jamais un 100-0 trompeur. La note de risque vient de
+          l’écart entre les deux scores : 20 points ou plus (60-40) = Modéré 6/10,
+          de 10 à moins de 20 (55-45) = Élevé 8/10, moins de 10 = Très élevé 9/10,
+          10 étant le plus risqué. Moins de 5 matchs, plus de 3 stats sur 10
           manquantes ou des données de plus de 24 h : le match est « Non noté », avec la
           raison. Indication statistique, pas une prédiction. Parier comporte un risque
           de perte.
