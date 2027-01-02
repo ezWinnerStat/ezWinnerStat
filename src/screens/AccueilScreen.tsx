@@ -3,8 +3,10 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataAlert, DataBadge, FeuBadge, formatKickoff } from '../components/ui';
-import { DISCLAIMER, hotMatches } from '../lib/score';
-import { IconArrowRight, IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
+import { DISCLAIMER, analyseMatch, hotMatches } from '../lib/score';
+import { groupMatches } from '../lib/grouping';
+import { GroupControls, GroupHeader, useGroupPrefs } from '../components/GroupControls';
+import { IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
 
 export interface MatchResume {
   id: string;
@@ -39,6 +41,8 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
   const [query, setQuery] = useState('');
   const [dayFilter, setDayFilter] = useState<DayFilter>('tous');
   const [leagueFilter, setLeagueFilter] = useState(ALL_LEAGUES);
+  const groupPrefs = useGroupPrefs();
+  const [closed, setClosed] = useState<Set<string>>(new Set());
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const leagues = useMemo(
     () => [ALL_LEAGUES, ...[...new Set(matches.map((m) => m.league))].sort((a, b) => a.localeCompare(b, 'fr'))],
@@ -47,7 +51,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
   const q = query.trim().toLowerCase();
   const hasActiveFilter = Boolean(q) || dayFilter !== 'tous' || leagueFilter !== ALL_LEAGUES;
 
-  const resumes: MatchResume[] = matches
+  const resumes = matches
     .filter((m) => {
       if (leagueFilter !== ALL_LEAGUES && m.league !== leagueFilter) return false;
 
@@ -64,21 +68,30 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       const home = byId.get(m.homeId), away = byId.get(m.awayId);
       return [home?.name, away?.name, m.league].some((s) => s?.toLowerCase().includes(q));
     })
-    .map((m) => ({
-      favorite: favorites.includes(m.homeId) || favorites.includes(m.awayId),
-      id: m.id,
-      league: m.league,
-      kickoff: formatKickoff(m.kickoff),
-      home: byId.get(m.homeId)?.name ?? 'Équipe inconnue',
-      away: byId.get(m.awayId)?.name ?? 'Équipe inconnue',
-    }));
+    .map((m) => {
+      const home = byId.get(m.homeId), away = byId.get(m.awayId);
+      const analysis = home && away ? analyseMatch(meta, home, away) : null;
+      return {
+        match: m,
+        favorite: favorites.includes(m.homeId) || favorites.includes(m.awayId),
+        hot: false,
+        gap: analysis?.scoreGap ?? null,
+        id: m.id,
+        league: m.league,
+        kickoff: formatKickoff(m.kickoff),
+        home: home?.name ?? 'Équipe inconnue',
+        away: away?.name ?? 'Équipe inconnue',
+        score: analysis && analysis.homeScore !== null ? `${analysis.homeScore} – ${analysis.awayScore}` : null,
+        risk: analysis?.risk ? `Risque ${analysis.risk.label} ${analysis.risk.note}/10` : 'Non noté',
+      };
+    });
 
   // Matchs en feu : écart de score ≥ 40 et match noté, 3 maximum.
   const hot = useMemo(() => hotMatches(meta, matches, teams), [meta, matches, teams]);
-
-  // Favoris d'abord, ordre chronologique conservé dans chaque groupe.
-  const ordered = [...resumes].sort((a, b) => Number(b.favorite) - Number(a.favorite));
-  const [next, ...others] = ordered;
+  const hotIds = useMemo(() => new Set(hot.map((h) => h.match.id)), [hot]);
+  const items = resumes.map((r) => ({ ...r, hot: hotIds.has(r.id) }));
+  const groups = groupMatches(items, groupPrefs.mode, groupPrefs.sort);
+  const ordered = items;
   const onOpen = (id: string) => go(`#/match/${id}`);
 
   return (
@@ -156,7 +169,9 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         </div>
       </div>
 
-      {!hasActiveFilter && hot.length > 0 && (
+      <GroupControls {...groupPrefs} />
+
+      {!hasActiveFilter && groupPrefs.mode !== 'pertinence' && hot.length > 0 && (
         <section className="mb-5" aria-labelledby="matchs-en-feu">
           <h2 id="matchs-en-feu" className="mb-3 text-lg font-bold">Matchs en feu</h2>
           <div className="space-y-3">
@@ -183,7 +198,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         </section>
       )}
 
-      {!next && (
+      {ordered.length === 0 && (
         <div className={`${glass} rounded-3xl p-5 text-center text-white/60`}>
           {hasActiveFilter
             ? 'Aucun match ne correspond à ces filtres. Essaie un autre jour, un autre championnat ou une autre recherche.'
@@ -191,37 +206,47 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         </div>
       )}
 
-      {next && (
-        <button type="button" onClick={() => onOpen(next.id)}
-          aria-label={`Analyser ${next.home} contre ${next.away}`}
-          className={`${glass} glass-blur presse carte-entree courbe w-full rounded-3xl p-5 text-left`} style={{ '--entree-index': 0 } as CSSProperties}>
-          <span className="flex items-baseline justify-between gap-3 text-[13px] font-semibold text-white/60"><span className="flex min-w-0 items-center gap-1.5 truncate">{next.favorite && <IconStar size={15} filled />}{next.league}{next.favorite ? ' · Favori' : ''}</span><span className="num shrink-0">{next.kickoff}</span></span>
-          <span className="mt-5 block text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">{next.home}</span>
-          <span className="my-1 block text-sm font-semibold uppercase tracking-[0.18em] text-white/45">contre</span>
-          <span className="block text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">{next.away}</span>
-          <span className="mt-5 flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-center font-bold text-black">
-            Analyser le match <IconArrowRight size={20} />
-          </span>
-        </button>
-      )}
-
-      {others.length > 0 && (
-        <ul className={`${glass} courbe mt-4 divide-y divide-white/10 rounded-3xl px-4`}>
-          {others.map((m, i) => (
-            <li key={m.id} className="carte-entree" style={{ '--entree-index': Math.min(i + 1, 5) } as CSSProperties}>
-              <button type="button" onClick={() => onOpen(m.id)}
-                aria-label={`Analyser ${m.home} contre ${m.away}`}
-                className="presse flex min-h-[64px] w-full items-center justify-between gap-3 py-3 text-left">
-                <span className="min-w-0">
-                  <span className="block truncate text-[17px] font-bold leading-tight">{m.home} – {m.away}</span>
-                  <span className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-white/55">{m.favorite && <IconStar size={14} filled />}{m.league}{m.favorite ? ' · Favori' : ''}</span>
-                </span>
-                <span className="num shrink-0 text-right text-[13px] font-semibold text-white/70">{m.kickoff}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="space-y-5">
+        {groups.map((group) => {
+          const open = !closed.has(group.key);
+          return (
+            <section key={group.key} aria-label={group.label}>
+              <GroupHeader label={group.label} detail={group.detail} count={group.items.length} open={open}
+                onToggle={() => setClosed((prev) => {
+                  const nextSet = new Set(prev);
+                  if (nextSet.has(group.key)) nextSet.delete(group.key); else nextSet.add(group.key);
+                  return nextSet;
+                })} />
+              {open && (
+                <div className="mt-1 space-y-3">
+                  {group.items.map((m, i) => (
+                    <button key={m.id} type="button" onClick={() => onOpen(m.id)}
+                      aria-label={`Analyser ${m.home} contre ${m.away}${m.hot ? ', écart marqué' : ''}`}
+                      className={`${glass} ${m.hot ? 'feu' : ''} presse carte-entree courbe w-full rounded-3xl p-4 text-left`}
+                      style={{ '--entree-index': Math.min(i, 5), ...(m.hot ? { background: '#0b0b0d' } : {}) } as CSSProperties}>
+                      <span className="flex items-center justify-between gap-3 text-[13px] font-semibold text-white/60">
+                        <span className="flex min-w-0 items-center gap-1.5 truncate">
+                          {m.favorite && <IconStar size={15} filled />}
+                          <span className="truncate">{m.league}{m.favorite ? ' · Favori' : ''}</span>
+                        </span>
+                        <span className="num shrink-0">{m.kickoff}</span>
+                      </span>
+                      {m.hot && <span className="mt-2 block"><FeuBadge /></span>}
+                      <span className="mt-3 block text-[21px] font-bold leading-tight">{m.home}</span>
+                      <span className="my-0.5 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">contre</span>
+                      <span className="block text-[21px] font-bold leading-tight">{m.away}</span>
+                      <span className="mt-3 flex items-center justify-between gap-3 text-sm">
+                        <span className="num font-bold">{m.score ? `Score ${m.score}` : 'Score non disponible'}</span>
+                        <span className="text-white/60">{m.risk}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
