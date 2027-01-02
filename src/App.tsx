@@ -11,6 +11,7 @@ import Favorites from './screens/Favorites';
 import Settings, { type TextSize, type Theme } from './screens/Settings';
 import Infos from './screens/Infos';
 import IosShell from './components/IosShell';
+import { IconBall, IconDownload, IconInfo, IconSettings, IconStar } from './components/icons';
 
 function useLocalStorage<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -27,10 +28,10 @@ function useLocalStorage<T>(key: string, initial: T) {
 }
 
 const TABS = [
-  { hash: '#/', label: 'Accueil', icon: '🏠' },
-  { hash: '#/favoris', label: 'Favoris', icon: '★' },
-  { hash: '#/infos', label: 'Infos', icon: 'ⓘ' },
-  { hash: '#/reglages', label: 'Réglages', icon: '⚙️' },
+  { hash: '#/', label: 'Matchs', icon: <IconBall /> },
+  { hash: '#/favoris', label: 'Favoris', icon: <IconStar /> },
+  { hash: '#/infos', label: 'Infos', icon: <IconInfo /> },
+  { hash: '#/reglages', label: 'Réglages', icon: <IconSettings /> },
 ];
 
 // Invite d'installation PWA : le bouton n'apparaît que si le navigateur la propose.
@@ -131,7 +132,7 @@ export default function App() {
       style={activeTab === tab.hash
         ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
         : { color: 'var(--muted)' }}>
-      <span aria-hidden className={vertical ? 'text-lg' : 'text-xl'}>{tab.icon}</span>{tab.label}
+      <span aria-hidden className="flex h-6 items-center">{tab.icon}</span>{tab.label}
     </button>
   );
 
@@ -142,9 +143,12 @@ export default function App() {
   if (loadState !== 'pret' || !meta) {
     return (
       <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col items-center justify-center px-4 text-center">
-        <p className="text-2xl font-extrabold">ezWinnerStat</p>
+        <p className="text-2xl font-extrabold tracking-tight">ezWinnerStat</p>
         {loadState === 'chargement' ? (
-          <p className="mt-3" style={{ color: 'var(--muted)' }} role="status">Chargement des matchs…</p>
+          <div className="mt-6 w-full max-w-[390px] space-y-3" role="status" aria-label="Chargement des matchs">
+            <div className="skeleton h-11" /><div className="skeleton h-44" /><div className="skeleton h-24" />
+            <p className="text-sm" style={{ color: 'var(--muted)' }}>Chargement des matchs…</p>
+          </div>
         ) : (
           <>
             <p className="mt-3 font-bold">Données indisponibles</p>
@@ -167,18 +171,18 @@ export default function App() {
           activeIndex={shellIndex}
           onPageChange={(i) => { if (shellHashes[i] !== activeTab) go(shellHashes[i]); }}
           pages={[
-            { id: 'matchs', title: 'Matchs', icon: '⚽', content: <>
+            { id: 'matchs', title: 'Matchs', icon: <IconBall />, content: <>
               {canInstall && (
                 <button type="button" onClick={install}
                   className="glass tap mb-4 flex min-h-[44px] w-full items-center justify-center gap-2 px-4 py-3 font-bold">
-                  ⬇️ Installer ezWinnerStat sur ton téléphone
+                  <IconDownload size={20} /> Installer ezWinnerStat
                 </button>
               )}
               <AccueilScreen meta={meta!} teams={teams} matches={matches} go={go} />
             </> },
-            { id: 'favoris', title: 'Favoris', icon: '★', content:
+            { id: 'favoris', title: 'Favoris', icon: <IconStar />, content:
               <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} /> },
-            { id: 'infos', title: 'Infos', icon: 'ⓘ', content: <Infos meta={meta!} go={go} /> },
+            { id: 'infos', title: 'Infos', icon: <IconInfo />, content: <Infos meta={meta!} go={go} /> },
           ]}
         />
       </div>
@@ -195,14 +199,14 @@ export default function App() {
           <button type="button" onClick={install}
             className="glass tap mb-4 flex w-full items-center justify-center gap-2 px-4 py-3 font-bold"
             style={{ color: 'var(--accent)' }}>
-            ⬇️ Installer ezWinnerStat sur ton téléphone
+            <IconDownload size={20} /> Installer ezWinnerStat
           </button>
         )}
         {screen}
       </main>
 
       {/* Mobile : barre d'onglets en bas, effet verre */}
-      <nav className="glass glass-strong fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">
+      <nav className="glass glass-strong glass-blur fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">
         {TABS.map((t) => navButton(t, false))}
       </nav>
     </div>

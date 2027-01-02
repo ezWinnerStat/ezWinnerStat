@@ -1,6 +1,7 @@
 // Composants partagés, réutilisables sur tous les écrans.
 import type { ReactNode } from 'react';
 import type { DataMeta, Result, Team } from '../types';
+import { IconStar } from './icons';
 
 /** Source et date du jeu de données réel affiché, jamais de mélange avec du fictif. */
 export function DataBadge({ meta }: { meta: DataMeta }) {
@@ -11,7 +12,7 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-      Source : {meta.source} · Mis à jour le {label}
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" /> Source : {meta.source} · Mis à jour le {label}
     </span>
   );
 }
@@ -42,9 +43,9 @@ export function StarButton({ active, onToggle, label }: { active: boolean; onTog
     <button type="button" aria-label={label} aria-pressed={active}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="tap inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl"
+      className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       style={{ background: active ? 'var(--accent-soft)' : 'var(--glass)', color: active ? 'var(--accent)' : 'var(--muted)', border: '1px solid var(--border)' }}>
-      {active ? '★' : '☆'}
+      <IconStar size={21} filled={active} />
     </button>
   );
 }

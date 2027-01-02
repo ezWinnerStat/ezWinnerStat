@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
+import { IconSearch } from '../components/icons';
 
 interface Props {
   meta: DataMeta;
@@ -33,7 +34,7 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
       </header>
 
       <label className="glass mt-5 flex items-center gap-2 px-4 py-3">
-        <span aria-hidden>🔎</span>
+        <IconSearch className="shrink-0" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher une équipe ou une ligue…"
           className="w-full bg-transparent text-base outline-none" aria-label="Rechercher une équipe ou une ligue" />
         {query && <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')} className="tap text-lg" style={{ color: 'var(--muted)' }}>✕</button>}

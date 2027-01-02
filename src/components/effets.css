@@ -2,12 +2,12 @@
 .presse {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform .35s cubic-bezier(.34, 1.56, .64, 1), opacity .2s, background-color .2s;
+  transition: transform .18s ease, opacity .16s ease, background-color .16s ease;
 }
-.presse:active { transform: scale(.96); opacity: .85; transition-duration: .08s; }
+.presse:active { transform: scale(.975); opacity: .85; transition-duration: .08s; }
 
-.entree { animation: entree .45s cubic-bezier(.22, 1, .36, 1) both; }
-@keyframes entree { from { opacity: 0; transform: translateY(14px); } }
+.entree { animation: entree .24s ease both; }
+@keyframes entree { from { opacity: 0; transform: translateY(6px); } }
 
 /* Courbe continue là où le navigateur la gère ; sinon coins arrondis normaux. */
 .courbe { corner-shape: squircle; }

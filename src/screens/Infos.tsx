@@ -2,6 +2,7 @@
 import { DataBadge } from '../components/ui';
 import type { DataMeta } from '../types';
 import { STAT_DEFS } from '../data/statDefs';
+import { IconCompass, IconSettings } from '../components/icons';
 
 export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string) => void }) {
   return (
@@ -18,7 +19,7 @@ export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string)
         </p>
       </div>
       <div className="glass mt-3 p-4">
-        <p className="font-bold">🧭 Indications, jamais de promesse</p>
+        <p className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Indications, jamais de promesse</p>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
           L’avantage statistique pondéré décrit des tendances récentes. Il ne promet aucun
           vainqueur : un match se joue aussi sur le contexte, les blessures et le jour même.
@@ -38,7 +39,7 @@ export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string)
       </div>
       <button type="button" onClick={() => go('#/reglages')}
         className="glass tap mt-4 flex min-h-[44px] w-full items-center justify-center px-4 py-3 font-bold">
-        ⚙️ Réglages
+        <span className="inline-flex items-center gap-2"><IconSettings size={20} /> Réglages</span>
       </button>
     </div>
   );
