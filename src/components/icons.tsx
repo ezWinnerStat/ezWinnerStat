@@ -73,3 +73,18 @@ export const IconCard = (p: IconProps) => (
 export const IconChart = (p: IconProps) => (
   <svg {...base(p)}><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></svg>
 );
+export const IconCompare = (p: IconProps) => (
+  <svg {...base(p)}><path d="M8 4v16M16 4v16M4 8h4M16 16h4M4 16h4M16 8h4" /></svg>
+);
+export const IconShare = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 15V4M8 7l4-4 4 4" /><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7" /></svg>
+);
+export const IconAlert = (p: IconProps) => (
+  <svg {...base(p)}><path d="M12 4 21 20H3L12 4Z" /><path d="M12 10v5" /><circle cx="12" cy="17.4" r=".6" fill="currentColor" /></svg>
+);
+export const IconBook = (p: IconProps) => (
+  <svg {...base(p)}><path d="M5 4h13a1 1 0 0 1 1 1v15H6a2 2 0 0 1-2-2V4Z" /><path d="M4 18a2 2 0 0 1 2-2h13" /></svg>
+);
+export const IconWifiOff = (p: IconProps) => (
+  <svg {...base(p)}><path d="m4 4 16 16" /><path d="M8.5 16.5a5 5 0 0 1 7 0M5.5 13a10 10 0 0 1 3.2-2.2M12 20h.01M15.5 10.8A10 10 0 0 1 18.5 13" /></svg>
+);

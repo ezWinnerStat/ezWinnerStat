@@ -10,8 +10,9 @@ import TeamScreen from './screens/TeamScreen';
 import Favorites from './screens/Favorites';
 import Settings, { type TextSize, type Theme } from './screens/Settings';
 import Infos from './screens/Infos';
+import Comparator from './screens/Comparator';
 import IosShell from './components/IosShell';
-import { IconBall, IconDownload, IconInfo, IconSettings, IconStar } from './components/icons';
+import { IconBall, IconDownload, IconInfo, IconSettings, IconStar, IconWifiOff } from './components/icons';
 
 function useLocalStorage<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -63,6 +64,7 @@ export default function App() {
   const [loadState, setLoadState] = useState<'chargement' | 'pret' | 'erreur'>('chargement');
   const [loadError, setLoadError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
+  const [online, setOnline] = useState(() => navigator.onLine);
   const [favorites, setFavorites] = useLocalStorage<string[]>('ezwinnerstat:favoris', []);
   const [theme, setTheme] = useLocalStorage<Theme>('ezwinnerstat:theme', 'sombre');
   const [textSize, setTextSize] = useLocalStorage<TextSize>('ezwinnerstat:texte', 'normal');
@@ -94,6 +96,14 @@ export default function App() {
   }, [reloadTick]);
 
   useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
+  }, []);
+
+  useEffect(() => {
     document.documentElement.classList.toggle('light', theme === 'clair');
     document.documentElement.style.fontSize = textSize === 'petit' ? '15px' : textSize === 'grand' ? '18px' : '16px';
   }, [theme, textSize]);
@@ -116,6 +126,8 @@ export default function App() {
     screen = <MatchScreen meta={meta!} match={match} home={home} away={away} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (teamId && team) {
     screen = <TeamScreen meta={meta!} team={team} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
+  } else if (route.startsWith('#/comparateur')) {
+    screen = <Comparator meta={meta!} teams={teams} go={go} />;
   } else if (route.startsWith('#/favoris')) {
     screen = <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />;
   } else if (route.startsWith('#/infos')) {
@@ -137,8 +149,22 @@ export default function App() {
   );
 
   const shellIndex = activeTab === '#/favoris' ? 1 : activeTab === '#/infos' ? 2 : 0;
-  const inShell = !matchId && !teamId && !route.startsWith('#/reglages');
+  const inShell = !matchId && !teamId && !route.startsWith('#/reglages') && !route.startsWith('#/comparateur');
   const shellHashes = ['#/', '#/favoris', '#/infos'];
+
+  const offlineBanner = !online && meta ? (
+    <div className="glass mb-4 flex gap-3 p-4" role="status">
+      <IconWifiOff size={22} className="mt-0.5 shrink-0" />
+      <p className="text-sm leading-relaxed">
+        <strong>Hors ligne.</strong>{' '}
+        <span style={{ color: 'var(--muted)' }}>
+          Dernières données enregistrées, source {meta.source}, mises à jour le{' '}
+          {new Date(meta.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.
+          Elles se rafraîchiront au retour de la connexion.
+        </span>
+      </p>
+    </div>
+  ) : null;
 
   if (loadState !== 'pret' || !meta) {
     return (
@@ -178,7 +204,8 @@ export default function App() {
                   <IconDownload size={20} /> Installer ezWinnerStat
                 </button>
               )}
-              <AccueilScreen meta={meta!} teams={teams} matches={matches} go={go} />
+              {offlineBanner}
+              <AccueilScreen meta={meta!} teams={teams} matches={matches} favorites={favorites} go={go} />
             </> },
             { id: 'favoris', title: 'Favoris', icon: <IconStar />, content:
               <Favorites teams={teams} matches={matches} favorites={favorites} toggleFavorite={toggleFavorite} go={go} /> },
@@ -202,6 +229,7 @@ export default function App() {
             <IconDownload size={20} /> Installer ezWinnerStat
           </button>
         )}
+        {offlineBanner}
         {screen}
       </main>
 

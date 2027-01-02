@@ -1,9 +1,10 @@
 // Écran Match : comparaison des 2 équipes sur les 10 stats de Dawells.
 // Barres comparatives, définitions en une ligne, contexte, indication honnête.
+import { useState } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
-import { DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
-import { IconArrowLeft, IconBattery, IconCard, IconChart, IconCompass, IconHealth, IconStadium } from '../components/icons';
+import { DataAlert, DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
+import { IconArrowLeft, IconBattery, IconCard, IconChart, IconCompass, IconHealth, IconHome, IconPlane, IconShare, IconStadium } from '../components/icons';
 
 interface Props {
   meta: DataMeta;
@@ -29,6 +30,20 @@ function betterSide(def: StatDef, a: number | null, b: number | null): 0 | 1 | -
 }
 
 export default function MatchScreen({ meta, match, home, away, favorites, toggleFavorite, go }: Props) {
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const shareMatch = async () => {
+    const url = window.location.href;
+    const text = `${home.name} – ${away.name} (${match.league}, ${formatKickoff(match.kickoff)}) : analyse ezWinnerStat, tendances seulement, aucune promesse de vainqueur.`;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'ezWinnerStat', text, url }); return; }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      setShareState('copied');
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+      try { await navigator.clipboard.writeText(`${text} ${url}`); setShareState('copied'); }
+      catch { setShareState('error'); }
+    }
+  };
   // Indication pondérée : le rang 1 vaut 10 points, le rang 10 vaut 1 point.
   // Les lignes « pour / contre » d'un même rang se partagent ses points.
   let homeScore = 0, awayScore = 0, compared = 0;
@@ -74,12 +89,23 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
 
   return (
     <div className="screen-in">
-      <button type="button" onClick={() => go('#/')} className="tap mb-3 flex min-h-[44px] items-center gap-2 font-bold" style={{ color: 'var(--accent)' }}><IconArrowLeft size={20} /> Matchs</button>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <button type="button" onClick={() => go('#/')} className="tap flex min-h-[44px] items-center gap-2 font-bold" style={{ color: 'var(--accent)' }}><IconArrowLeft size={20} /> Matchs</button>
+        <button type="button" onClick={shareMatch} className="glass tap flex min-h-[44px] items-center gap-2 px-4 font-bold">
+          <IconShare size={19} /> Partager
+        </button>
+      </div>
+      {shareState !== 'idle' && (
+        <p className="mb-3 text-sm" role="status" style={{ color: 'var(--muted)' }}>
+          {shareState === 'copied' ? 'Lien du match copié.' : 'Partage impossible sur cet appareil : copie l’adresse dans le navigateur.'}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>{match.league} · {formatKickoff(match.kickoff)}</p>
         <DataBadge meta={meta} />
       </div>
 
+      <DataAlert meta={meta} teams={[home, away]} />
       <div className="glass glass-blur mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-4">
         {[home, away].map((t, i) => (
           <div key={t.id} className={`flex flex-col items-center gap-2 text-center ${i === 1 ? 'order-3' : ''}`}>
@@ -171,6 +197,47 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
             })}
           </section>
         ))}
+      </div>
+
+
+      <h2 className="mb-3 mt-6 text-lg font-bold">Derniers résultats</h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        {[home, away].map((t) => {
+          const homeForm = t.form.filter((f) => f.home);
+          const awayForm = t.form.filter((f) => !f.home);
+          const record = (list: typeof t.form) => list.length
+            ? `${list.filter((f) => f.result === 'V').length} V · ${list.filter((f) => f.result === 'N').length} N · ${list.filter((f) => f.result === 'D').length} D`
+            : 'Non disponible';
+          return (
+            <section key={t.id} className="glass p-4" aria-label={`Derniers résultats de ${t.name}`}>
+              <p className="flex items-center gap-2 font-bold"><TeamBadge team={t} size={28} /> {t.name}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+                <div className="rounded-2xl border p-3" style={{ borderColor: 'var(--border)' }}>
+                  <p className="flex items-center justify-center gap-1.5 text-xs font-bold" style={{ color: 'var(--muted)' }}><IconHome size={16} /> Domicile</p>
+                  <p className="num mt-1 font-extrabold">{record(homeForm)}</p>
+                </div>
+                <div className="rounded-2xl border p-3" style={{ borderColor: 'var(--border)' }}>
+                  <p className="flex items-center justify-center gap-1.5 text-xs font-bold" style={{ color: 'var(--muted)' }}><IconPlane size={16} /> Extérieur</p>
+                  <p className="num mt-1 font-extrabold">{record(awayForm)}</p>
+                </div>
+              </div>
+              {t.form.length ? (
+                <ul className="mt-3 divide-y" style={{ borderColor: 'var(--border)' }}>
+                  {t.form.slice(0, 5).map((f, i) => (
+                    <li key={`${f.opponent}-${i}`} className="flex min-h-[44px] items-center gap-2 py-2 text-sm">
+                      <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
+                        style={{ background: f.result === 'V' ? 'var(--good)' : f.result === 'D' ? 'var(--bad)' : 'var(--draw)' }}>{f.result}</span>
+                      <span className="min-w-0 flex-1 truncate">{f.home ? 'Dom.' : 'Ext.'} · {f.opponent}</span>
+                      <span className="num shrink-0 font-extrabold">{f.scoreFor} – {f.scoreAgainst}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm" style={{ color: 'var(--muted)' }}>Derniers résultats : Non disponible.</p>
+              )}
+            </section>
+          );
+        })}
       </div>
 
       <h2 className="mb-3 mt-6 text-lg font-bold">Contexte du match</h2>

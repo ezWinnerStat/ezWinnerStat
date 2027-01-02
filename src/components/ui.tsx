@@ -69,3 +69,27 @@ export function fmt(value: number | null, digits = 2, suffix = ''): string {
   if (value === null || value === undefined) return 'Non disponible';
   return value.toFixed(digits).replace('.', ',') + suffix;
 }
+
+import { IconAlert } from './icons';
+/** Alerte honnêteté : échantillon < 5 matchs et/ou données de plus de 24 h. */
+export function DataAlert({ meta, teams = [] }: { meta: DataMeta; teams?: Team[] }) {
+  const ageMs = Date.now() - Date.parse(meta.updatedAt);
+  const stale = Number.isFinite(ageMs) && ageMs > 24 * 60 * 60 * 1000;
+  const low = teams.filter((t) => (t.sampleMatches ?? t.form.length) < 5);
+  if (!stale && low.length === 0) return null;
+  const date = new Date(meta.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="glass mt-3 flex gap-3 p-4" role="alert">
+      <IconAlert size={22} className="mt-0.5 shrink-0" />
+      <div className="text-sm leading-relaxed">
+        <p className="font-bold">À lire avec prudence</p>
+        {stale && <p style={{ color: 'var(--muted)' }}>Données de plus de 24 h : dernière mise à jour le {date}.</p>}
+        {low.map((t) => (
+          <p key={t.id} style={{ color: 'var(--muted)' }}>
+            {t.name} : moyennes sur {t.sampleMatches ?? t.form.length} match{(t.sampleMatches ?? t.form.length) > 1 ? 's' : ''} seulement, moins de 5.
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}

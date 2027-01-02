@@ -17,7 +17,7 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const q = query.trim().toLowerCase();
-  const visible = matches.filter((m) => {
+  const visible = [...matches].sort((a, b) => Number(favorites.includes(b.homeId) || favorites.includes(b.awayId)) - Number(favorites.includes(a.homeId) || favorites.includes(a.awayId))).filter((m) => {
     if (!q) return true;
     const home = byId.get(m.homeId), away = byId.get(m.awayId);
     return [home?.name, away?.name, m.league].some((s) => s?.toLowerCase().includes(q));
