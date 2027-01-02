@@ -80,7 +80,8 @@ export default function App() {
         if (cancelled) return;
         setMeta(dataset.meta);
         setTeams(dataset.teams);
-        setMatches(dataset.matches);
+        // On retire des listes les matchs dont le coup d'envoi est passé.
+        setMatches(dataset.matches.filter((m) => !m.kickoff || Date.parse(m.kickoff) > Date.now()));
         setLoadState('pret');
       })
       .catch((e: Error) => {

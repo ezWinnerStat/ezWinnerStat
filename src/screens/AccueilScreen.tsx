@@ -63,7 +63,7 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
 
       {!next && (
         <div className={`${glass} rounded-3xl p-5 text-center text-white/60`}>
-          Aucun match pour « {query} ». Essaie un autre nom d’équipe.
+          {q ? `Aucun match pour « ${query} ». Essaie un autre nom d’équipe.` : 'Aucun match à venir dans les données actuelles.'}
         </div>
       )}
 
