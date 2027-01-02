@@ -25,7 +25,8 @@ interface Props {
   go: (hash: string) => void;
 }
 
-const glass = 'border border-white/15 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]';
+const glass = 'border border-white/10 bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]';
+const cardGlass = 'border border-white/[0.09] bg-gradient-to-b from-white/[0.055] to-white/[0.025] shadow-[inset_0_1px_0_rgba(255,255,255,0.09)]';
 
 type DayFilter = 'tous' | 'aujourdhui' | 'demain';
 
@@ -100,13 +101,13 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       <div className="mb-3 flex items-center justify-between gap-3">
         <DataBadge meta={meta} />
         <button type="button" onClick={() => go('#/comparateur')}
-          className={`${glass} presse flex min-h-[44px] items-center gap-2 rounded-full px-4 font-bold`}>
+          className={`${glass} presse flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold`}>
           <IconCompare size={19} /> Comparer
         </button>
       </div>
 
       <DataAlert meta={meta} />
-      <label className={`${glass} mb-4 mt-4 flex min-h-[52px] items-center gap-2 rounded-2xl px-4 py-2`}>
+      <label className={`${glass} mb-3 mt-3 flex min-h-[46px] items-center gap-2 rounded-2xl px-3.5 py-1`}>
         <IconSearch className="shrink-0 text-white/60" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher une équipe ou une ligue…"
           className="w-full bg-transparent text-base text-white outline-none placeholder:text-white/40"
@@ -117,7 +118,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         )}
       </label>
 
-      <div className="mb-4 space-y-2" aria-label="Filtres des matchs">
+      <div className="mb-3 space-y-2" aria-label="Filtres des matchs">
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrer par jour">
           {([
             ['aujourdhui', 'Aujourd’hui'],
@@ -139,7 +140,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
           })}
         </div>
 
-        <label className={`${glass} flex min-h-[52px] items-center gap-3 rounded-3xl px-4 py-2`}>
+        <label className={`${glass} flex min-h-[46px] items-center gap-3 rounded-2xl px-3.5 py-1`}>
           <span className="shrink-0 text-sm font-semibold text-white/70">Championnat</span>
           <select
             value={leagueFilter}
@@ -179,14 +180,14 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
             {hot.map(({ match: m, home, away, analysis }, i) => (
               <button key={m.id} type="button" onClick={() => onOpen(m.id)}
                 aria-label={`Analyser ${home.name} contre ${away.name}, écart marqué`}
-                className={`${glass} feu presse carte-entree courbe w-full rounded-3xl p-4 text-left`}
+                className={`${cardGlass} feu presse carte-entree courbe w-full rounded-[20px] px-4 py-3 text-left`}
                 style={{ '--entree-index': Math.min(i, 5), background: '#0b0b0d' } as CSSProperties}>
                 <span className="flex items-center justify-between gap-3">
                   <FeuBadge />
                   <span className="num shrink-0 text-[13px] font-semibold text-white/70">{formatKickoff(m.kickoff)}</span>
                 </span>
-                <span className="mt-3 block truncate text-[19px] font-bold leading-tight">{home.name} – {away.name}</span>
-                <span className="mt-1 flex items-baseline justify-between gap-3 text-sm text-white/60">
+                <span className="mt-2 block truncate text-[16px] font-semibold leading-snug tracking-[-0.01em]">{home.name} <span className="font-normal text-white/35">–</span> {away.name}</span>
+                <span className="mt-1 flex items-center justify-between gap-3 text-[13px] text-white/50">
                   <span className="truncate">{m.league}</span>
                   <span className="num shrink-0 font-bold text-white">
                     Score {analysis.homeScore} – {analysis.awayScore} · <span style={{ color: riskColor(analysis.risk) }}>Risque {analysis.risk!.label} {analysis.risk!.note}/10</span>
@@ -207,7 +208,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         </div>
       )}
 
-      <div className="space-y-5">
+      <div className="space-y-4">
         {groups.map((group) => {
           const open = !closed.has(group.key);
           return (
@@ -219,26 +220,30 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
                   return nextSet;
                 })} />
               {open && (
-                <div className="mt-1 space-y-3">
+                <div className="mt-1 space-y-2">
                   {group.items.map((m, i) => (
                     <button key={m.id} type="button" onClick={() => onOpen(m.id)}
                       aria-label={`Analyser ${m.home} contre ${m.away}${m.hot ? ', écart marqué' : ''}`}
-                      className={`${glass} ${m.hot ? 'feu' : ''} presse carte-entree courbe w-full rounded-3xl p-4 text-left`}
+                      className={`${cardGlass} ${m.hot ? 'feu' : ''} presse carte-entree courbe w-full rounded-[20px] px-4 py-3 text-left`}
                       style={{ '--entree-index': Math.min(i, 5), ...(m.hot ? { background: '#0b0b0d' } : {}) } as CSSProperties}>
-                      <span className="flex items-center justify-between gap-3 text-[13px] font-semibold text-white/60">
+                      <span className="flex items-center justify-between gap-3 text-[12px] font-medium text-white/45">
                         <span className="flex min-w-0 items-center gap-1.5 truncate">
-                          {m.favorite && <IconStar size={15} filled />}
+                          {m.favorite && <IconStar size={13} filled />}
                           <span className="truncate">{m.league}{m.favorite ? ' · Favori' : ''}</span>
+                          {m.hot && <FeuBadge />}
                         </span>
                         <span className="num shrink-0">{m.kickoff}</span>
                       </span>
-                      {m.hot && <span className="mt-2 block"><FeuBadge /></span>}
-                      <span className="mt-3 block text-[21px] font-bold leading-tight">{m.home}</span>
-                      <span className="my-0.5 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">contre</span>
-                      <span className="block text-[21px] font-bold leading-tight">{m.away}</span>
-                      <span className="mt-3 flex items-center justify-between gap-3 text-sm">
-                        <span className="num font-bold">{m.score ? `Score ${m.score}` : 'Score non disponible'}</span>
-                        <span className="num text-[17px] font-extrabold uppercase tracking-wide" style={{ color: m.riskColor }}>{m.risk}</span>
+                      <span className="mt-2 flex items-end justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block truncate text-[16px] font-semibold leading-snug tracking-[-0.01em]">{m.home}</span>
+                          <span className="block truncate text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white/85">{m.away}</span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1.5 pb-0.5">
+                          <span className="num text-[15px] font-bold leading-none">{m.score ?? '—'}</span>
+                          <span className="num whitespace-nowrap rounded-full border px-2 py-[3px] text-[11.5px] font-semibold leading-none"
+                            style={{ color: m.riskColor, borderColor: `${m.riskColor}55`, background: `${m.riskColor}14` }}>{m.risk}</span>
+                        </span>
                       </span>
                     </button>
                   ))}
