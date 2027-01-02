@@ -1,8 +1,8 @@
 // Accueil original ezWinnerStat : le prochain match en grand, les autres en liste.
 // Adapté aux données démo existantes, recherche conservée en haut de la page.
 import { useMemo, useState } from 'react';
-import type { Match, Team } from '../types';
-import { DemoBadge } from '../components/ui';
+import type { DataMeta, Match, Team } from '../types';
+import { DataBadge, formatKickoff } from '../components/ui';
 import '../components/effets.css';
 
 export interface MatchResume {
@@ -14,6 +14,7 @@ export interface MatchResume {
 }
 
 interface Props {
+  meta: DataMeta;
   teams: Team[];
   matches: Match[];
   go: (hash: string) => void;
@@ -21,7 +22,7 @@ interface Props {
 
 const glass = 'border border-white/15 bg-white/[0.08] backdrop-blur-2xl';
 
-export default function AccueilScreen({ teams, matches, go }: Props) {
+export default function AccueilScreen({ meta, teams, matches, go }: Props) {
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const q = query.trim().toLowerCase();
@@ -35,7 +36,7 @@ export default function AccueilScreen({ teams, matches, go }: Props) {
     .map((m) => ({
       id: m.id,
       league: m.league,
-      kickoff: m.kickoff,
+      kickoff: formatKickoff(m.kickoff),
       home: byId.get(m.homeId)?.name ?? 'Équipe inconnue',
       away: byId.get(m.awayId)?.name ?? 'Équipe inconnue',
     }));
@@ -46,8 +47,7 @@ export default function AccueilScreen({ teams, matches, go }: Props) {
   return (
     <div className="text-white">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm text-white/60">Données fictives</p>
-        <DemoBadge />
+        <DataBadge meta={meta} />
       </div>
 
       <label className={`${glass} mb-4 flex min-h-[52px] items-center gap-2 rounded-3xl px-4 py-3`}>

@@ -1,17 +1,18 @@
 // Écran Équipe : forme sur 5 et 10 matchs, stats moyennes, contexte adversaires.
 import { useState } from 'react';
-import type { Team } from '../types';
+import type { DataMeta, Team } from '../types';
 import { STAT_DEFS } from '../data/statDefs';
-import { DemoBadge, FormDots, StarButton, TeamBadge, fmt } from '../components/ui';
+import { DataBadge, FormDots, StarButton, TeamBadge, fmt } from '../components/ui';
 
 interface Props {
+  meta: DataMeta;
   team: Team;
   favorites: string[];
   toggleFavorite: (id: string) => void;
   go: (hash: string) => void;
 }
 
-export default function TeamScreen({ team, favorites, toggleFavorite, go }: Props) {
+export default function TeamScreen({ meta, team, favorites, toggleFavorite, go }: Props) {
   const [windowSize, setWindowSize] = useState<5 | 10>(5);
   const form = team.form.slice(0, windowSize);
   const wins = form.filter((f) => f.result === 'V').length;
@@ -34,7 +35,7 @@ export default function TeamScreen({ team, favorites, toggleFavorite, go }: Prop
           label={favorites.includes(team.id) ? `Retirer ${team.name} des favoris` : `Ajouter ${team.name} aux favoris`} />
       </div>
 
-      <div className="mt-3"><DemoBadge /></div>
+      <div className="mt-3"><DataBadge meta={meta} /></div>
       <div className="mt-6 flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Forme récente</h2>
         <div className="glass flex rounded-full p-1" role="tablist" aria-label="Fenêtre de forme">
@@ -53,7 +54,7 @@ export default function TeamScreen({ team, favorites, toggleFavorite, go }: Prop
           [`${wins}V ${draws}N ${losses}D`, 'Bilan'],
           [String(goalsFor), 'Buts marqués'],
           [String(goalsAgainst), 'Buts encaissés'],
-          [fmt(goalsFor / windowSize, 1), 'Buts / match'],
+          [fmt(form.length ? goalsFor / form.length : null, 1), 'Buts / match'],
         ].map(([v, l]) => (
           <div key={l}>
             <p className="text-lg font-extrabold tabular-nums">{v}</p>
@@ -69,14 +70,14 @@ export default function TeamScreen({ team, favorites, toggleFavorite, go }: Prop
               style={{ background: f.result === 'V' ? 'var(--good)' : f.result === 'D' ? 'var(--bad)' : 'var(--draw)' }}>{f.result}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{f.home ? '🏠' : '✈️'} {f.opponent}</span>
-              <span className="block text-xs" style={{ color: 'var(--muted)' }}>Adversaire de niveau {f.opponentLevel.toLowerCase()}</span>
+              <span className="block text-xs" style={{ color: 'var(--muted)' }}>{f.opponentLevel ? `Adversaire de niveau ${f.opponentLevel.toLowerCase()}` : 'Niveau de l’adversaire : non disponible'}</span>
             </span>
             <span className="font-extrabold tabular-nums">{f.scoreFor} – {f.scoreAgainst}</span>
           </div>
         ))}
       </div>
 
-      <h2 className="mb-3 mt-6 text-lg font-bold">Stats moyennes (10 matchs)</h2>
+      <h2 className="mb-3 mt-6 text-lg font-bold">Stats moyennes ({team.sampleMatches ?? team.form.length} dernier{(team.sampleMatches ?? team.form.length) > 1 ? 's' : ''} match{(team.sampleMatches ?? team.form.length) > 1 ? 's' : ''})</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {STAT_DEFS.map((def) => (
           <div key={def.key} className="glass p-3">

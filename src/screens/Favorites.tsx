@@ -1,6 +1,6 @@
 // Écran Favoris : équipes suivies (persistées localement) et leurs matchs.
 import type { Match, Team } from '../types';
-import { FormDots, StarButton, TeamBadge } from '../components/ui';
+import { FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
 
 interface Props {
   teams: Team[];
@@ -51,7 +51,7 @@ export default function Favorites({ teams, matches, favorites, toggleFavorite, g
               const home = byId.get(m.homeId)!, away = byId.get(m.awayId)!;
               return (
                 <button key={m.id} type="button" onClick={() => go(`#/match/${m.id}`)} className="glass tap p-4 text-left">
-                  <p className="text-xs font-semibold" style={{ color: 'var(--muted)' }}>{m.league} · {m.kickoff}</p>
+                  <p className="text-xs font-semibold" style={{ color: 'var(--muted)' }}>{m.league} · {formatKickoff(m.kickoff)}</p>
                   <p className="mt-1 font-bold">{home.name} <span style={{ color: 'var(--muted)' }}>vs</span> {away.name}</p>
                   <p className="mt-1 text-sm font-semibold" style={{ color: 'var(--accent)' }}>Comparer les 10 stats →</p>
                 </button>

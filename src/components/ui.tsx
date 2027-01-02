@@ -1,12 +1,17 @@
 // Composants partagés, réutilisables sur tous les écrans.
 import type { ReactNode } from 'react';
-import type { Result, Team } from '../types';
+import type { DataMeta, Result, Team } from '../types';
 
-export function DemoBadge() {
+/** Source et date du jeu de données réel affiché, jamais de mélange avec du fictif. */
+export function DataBadge({ meta }: { meta: DataMeta }) {
+  const date = new Date(meta.updatedAt);
+  const label = Number.isNaN(date.getTime())
+    ? meta.updatedAt
+    : date.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-      ⚠️ Données de démonstration
+      Source : {meta.source} · Mis à jour le {label}
     </span>
   );
 }
@@ -34,7 +39,9 @@ export function FormDots({ results }: { results: Result[] }) {
 
 export function StarButton({ active, onToggle, label }: { active: boolean; onToggle: () => void; label: string }) {
   return (
-    <button type="button" aria-label={label} aria-pressed={active} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
+    <button type="button" aria-label={label} aria-pressed={active}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
+      onKeyDown={(e) => e.stopPropagation()}
       className="tap inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl"
       style={{ background: active ? 'var(--accent-soft)' : 'var(--glass)', color: active ? 'var(--accent)' : 'var(--muted)', border: '1px solid var(--border)' }}>
       {active ? '★' : '☆'}
@@ -44,6 +51,16 @@ export function StarButton({ active, onToggle, label }: { active: boolean; onTog
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="mb-3 mt-6 text-lg font-bold tracking-tight">{children}</h2>;
+}
+
+/** Coup d'envoi ISO → date/heure locale lisible ; absent → « Non disponible ». */
+export function formatKickoff(kickoff: string | null): string {
+  if (!kickoff) return 'Horaire non disponible';
+  const date = new Date(kickoff);
+  if (Number.isNaN(date.getTime())) return kickoff;
+  return date.toLocaleString('fr-FR', {
+    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  });
 }
 
 /** Valeur de stat : null → « Non disponible », jamais un chiffre inventé. */
