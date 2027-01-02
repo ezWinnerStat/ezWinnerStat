@@ -5,6 +5,7 @@ import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
 import { DataAlert, DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
 import { IconArrowLeft, IconBattery, IconCard, IconChart, IconCompass, IconHealth, IconHome, IconPlane, IconShare, IconStadium } from '../components/icons';
+import { DISCLAIMER, analyseMatch, bettorSummary, gapSentence } from '../lib/score';
 
 interface Props {
   meta: DataMeta;
@@ -55,48 +56,13 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
       catch { setShareState('error'); }
     }
   };
-  // Indication pondérée : le rang 1 vaut 10 points, le rang 10 vaut 1 point.
-  // Les lignes « pour / contre » d'un même rang se partagent ses points.
-  let homeScore = 0, awayScore = 0, compared = 0;
-  for (const def of STAT_DEFS) {
-    const x = home.stats[def.key], y = away.stats[def.key];
-    if (x === null || y === null) continue;
-    const weight = (11 - def.rank) / STAT_DEFS.filter((d) => d.rank === def.rank).length;
-    compared += weight;
-    const side = betterSide(def, x, y);
-    if (side === 0) homeScore += weight;
-    else if (side === 1) awayScore += weight;
-    else { homeScore += weight / 2; awayScore += weight / 2; }
-  }
-  const leader = homeScore === awayScore ? null : homeScore > awayScore ? home : away;
-  const pts = (n: number) => String(n).replace('.', ',');
+  // Score pondéré sur 100, résumé informatif et note de risque (src/lib/score.ts).
+  const analysis = analyseMatch(meta, home, away);
+  const { homeScore, awayScore, scoreGap, risk, unratedReasons } = analysis;
+  const summary = bettorSummary(analysis, home, away, fmt);
   const groups = [...new Set(STAT_DEFS.map((d) => d.rank))];
-
-  // Résumé : les 3 plus gros écarts relatifs, stats manquantes ignorées.
-  // Écart relatif = |a - b| / plus grande des deux valeurs.
-  const biggestGaps = STAT_DEFS
-    .map((def) => {
-      const a = home.stats[def.key], b = away.stats[def.key];
-      if (a === null || b === null) return null;
-      const max = Math.max(a, b);
-      if (max <= 0) return null;
-      return { def, a, b, gap: Math.abs(a - b) / max, side: betterSide(def, a, b) };
-    })
-    .filter((g): g is NonNullable<typeof g> => g !== null && g.gap > 0)
-    .sort((x, y) => y.gap - x.gap || x.def.rank - y.def.rank)
-    .slice(0, 3);
-
-  const gapSentence = (g: (typeof biggestGaps)[number]) => {
-    const better = g.side === 0 ? home : away;
-    const betterValue = g.side === 0 ? g.a : g.b;
-    const otherValue = g.side === 0 ? g.b : g.a;
-    const values = `${fmt(betterValue, g.def.digits, g.def.suffix)} contre ${fmt(otherValue, g.def.digits, g.def.suffix)}`;
-    if (g.def.key === 'ppda') {
-      return `${better.name} presse plus fort, avec un PPDA plus bas : ${values}.`;
-    }
-    const label = g.def.label[1] && g.def.label[1] === g.def.label[1].toUpperCase() && g.def.label[1] !== g.def.label[1].toLowerCase() ? g.def.label : g.def.label.charAt(0).toLowerCase() + g.def.label.slice(1);
-    return `${better.name} a l’avantage sur ${label} : ${values}.`;
-  };
+  // Les 3 plus gros écarts relatifs, stats manquantes ignorées.
+  const biggestGaps = analysis.gaps.slice(0, 3);
 
   return (
     <div key={match.id} className={leaving ? 'match-sortie' : 'match-entree'}>
@@ -130,17 +96,57 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         <span className="order-2 pt-4 text-sm font-extrabold tracking-[0.16em]" style={{ color: 'var(--faint)' }}>VS</span>
       </div>
 
-      <div className="glass carte-entree mt-3 p-4" role="note" style={{ '--entree-index': 1 } as CSSProperties}>
-        <p className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Indication, pas une promesse</p>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
-          {compared === 0
-            ? 'Données insuffisantes : aucune stat comparable. '
-            : leader
-            ? `Avantage statistique pondéré : ${leader.name}, ${pts(Math.max(homeScore, awayScore))} points contre ${pts(Math.min(homeScore, awayScore))}, sur ${pts(compared)} comparables. `
-            : `Égalité pondérée : ${pts(homeScore)} points chacun. `}
-          Ça décrit des tendances, ça ne promet aucun vainqueur : un match se joue aussi sur le contexte ci-dessous.
-        </p>
-      </div>
+      <section className="glass carte-entree mt-3 p-4" aria-labelledby="score-match" style={{ '--entree-index': 1 } as CSSProperties}>
+        <h2 id="score-match" className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Score statistique</h2>
+        {homeScore === null || awayScore === null ? (
+          <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>Score : Non disponible, aucune stat comparable.</p>
+        ) : (
+          <>
+            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-end gap-2 text-center">
+              <div className="min-w-0">
+                <p className="num text-[40px] font-extrabold leading-none">{homeScore}</p>
+                <p className="mt-1 truncate text-sm font-semibold" style={{ color: 'var(--muted)' }}>{home.name}</p>
+              </div>
+              <p className="pb-1 text-sm font-bold" style={{ color: 'var(--muted)' }}>sur 100</p>
+              <div className="min-w-0">
+                <p className="num text-[40px] font-extrabold leading-none">{awayScore}</p>
+                <p className="mt-1 truncate text-sm font-semibold" style={{ color: 'var(--muted)' }}>{away.name}</p>
+              </div>
+            </div>
+            <div className="mt-3 flex gap-1" aria-hidden>
+              <div className="flex h-2.5 flex-1 justify-end overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
+                <div className="bar-fill bar-fill--gauche h-full rounded-full" style={{ width: `${homeScore}%`, marginLeft: 'auto', background: 'var(--accent)' }} />
+              </div>
+              <div className="h-2.5 flex-1 overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
+                <div className="bar-fill h-full rounded-full" style={{ width: `${awayScore}%`, background: 'var(--draw)' }} />
+              </div>
+            </div>
+            <p className="mt-2 text-xs" style={{ color: 'var(--muted)' }}>
+              Pondération des 10 stats par priorité, total des deux scores = 100. Écart : {scoreGap} points.
+            </p>
+          </>
+        )}
+
+        <h3 className="mt-4 font-bold">Résumé pour le parieur</h3>
+        <div className="mt-1 space-y-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+          {summary.map((s, i) => <p key={i}>{s}</p>)}
+        </div>
+
+        <div className="mt-4 rounded-2xl border p-3" style={{ borderColor: 'var(--border)' }} role="note">
+          {risk ? (
+            <p className="text-sm leading-relaxed">
+              <span className="font-bold">Note de risque : {risk.label}, {risk.note}/10</span>
+              <span style={{ color: 'var(--muted)' }}> (10 = le plus risqué, écart de score de {scoreGap} points).</span>
+            </p>
+          ) : (
+            <p className="text-sm leading-relaxed">
+              <span className="font-bold">Note de risque : Non noté</span>
+              <span style={{ color: 'var(--muted)' }}> — {unratedReasons.join(' ; ')}.</span>
+            </p>
+          )}
+        </div>
+        <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--muted)' }}>{DISCLAIMER}</p>
+      </section>
 
       <section className="glass carte-entree mt-3 p-4" aria-labelledby="plus-gros-ecarts" style={{ '--entree-index': 2 } as CSSProperties}>
         <h2 id="plus-gros-ecarts" className="font-bold">Les 3 plus gros écarts</h2>
@@ -149,7 +155,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
             {biggestGaps.map((g, i) => (
               <li key={g.def.key} className="flex gap-3">
                 <span aria-hidden className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-xs font-extrabold text-black">{i + 1}</span>
-                <span>{gapSentence(g)}</span>
+                <span>{gapSentence(g, home, away, fmt)}</span>
               </li>
             ))}
           </ul>

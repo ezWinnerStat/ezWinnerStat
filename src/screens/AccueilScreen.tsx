@@ -2,7 +2,8 @@
 // Adapté aux données démo existantes, recherche conservée en haut de la page.
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
-import { DataAlert, DataBadge, formatKickoff } from '../components/ui';
+import { DataAlert, DataBadge, FeuBadge, formatKickoff } from '../components/ui';
+import { DISCLAIMER, hotMatches } from '../lib/score';
 import { IconArrowRight, IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
 
 export interface MatchResume {
@@ -71,6 +72,9 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       home: byId.get(m.homeId)?.name ?? 'Équipe inconnue',
       away: byId.get(m.awayId)?.name ?? 'Équipe inconnue',
     }));
+
+  // Matchs en feu : écart de score ≥ 40 et match noté, 3 maximum.
+  const hot = useMemo(() => hotMatches(meta, matches, teams), [meta, matches, teams]);
 
   // Favoris d'abord, ordre chronologique conservé dans chaque groupe.
   const ordered = [...resumes].sort((a, b) => Number(b.favorite) - Number(a.favorite));
@@ -151,6 +155,33 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
           )}
         </div>
       </div>
+
+      {!hasActiveFilter && hot.length > 0 && (
+        <section className="mb-5" aria-labelledby="matchs-en-feu">
+          <h2 id="matchs-en-feu" className="mb-3 text-lg font-bold">Matchs en feu</h2>
+          <div className="space-y-3">
+            {hot.map(({ match: m, home, away, analysis }, i) => (
+              <button key={m.id} type="button" onClick={() => onOpen(m.id)}
+                aria-label={`Analyser ${home.name} contre ${away.name}, écart marqué`}
+                className={`${glass} feu presse carte-entree courbe w-full rounded-3xl p-4 text-left`}
+                style={{ '--entree-index': Math.min(i, 5), background: '#0b0b0d' } as CSSProperties}>
+                <span className="flex items-center justify-between gap-3">
+                  <FeuBadge />
+                  <span className="num shrink-0 text-[13px] font-semibold text-white/70">{formatKickoff(m.kickoff)}</span>
+                </span>
+                <span className="mt-3 block truncate text-[19px] font-bold leading-tight">{home.name} – {away.name}</span>
+                <span className="mt-1 flex items-baseline justify-between gap-3 text-sm text-white/60">
+                  <span className="truncate">{m.league}</span>
+                  <span className="num shrink-0 font-bold text-white">
+                    Score {analysis.homeScore} – {analysis.awayScore} · Risque {analysis.risk!.label} {analysis.risk!.note}/10
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-white/55">{DISCLAIMER}</p>
+        </section>
+      )}
 
       {!next && (
         <div className={`${glass} rounded-3xl p-5 text-center text-white/60`}>

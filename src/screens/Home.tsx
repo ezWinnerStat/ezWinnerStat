@@ -1,7 +1,8 @@
 // Écran Accueil : recherche + matchs à venir.
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
-import { DataBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
+import { DataBadge, FeuBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
+import { hotMatches } from '../lib/score';
 import { IconSearch } from '../components/icons';
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
 export default function Home({ meta, teams, matches, favorites, toggleFavorite, go }: Props) {
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+  const hotIds = useMemo(() => new Set(hotMatches(meta, matches, teams).map((h) => h.match.id)), [meta, matches, teams]);
   const q = query.trim().toLowerCase();
   const visible = [...matches].sort((a, b) => Number(favorites.includes(b.homeId) || favorites.includes(b.awayId)) - Number(favorites.includes(a.homeId) || favorites.includes(a.awayId))).filter((m) => {
     if (!q) return true;
@@ -50,11 +52,11 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
         {visible.map((m, i) => {
           const home = byId.get(m.homeId)!, away = byId.get(m.awayId)!;
           return (
-            <article key={m.id} className="glass tap carte-entree min-w-0 cursor-pointer overflow-hidden p-4" style={{ '--entree-index': Math.min(i, 5) } as CSSProperties} onClick={() => go(`#/match/${m.id}`)}
-              role="button" tabIndex={0} aria-label={`Analyser ${home.name} contre ${away.name}`}
+            <article key={m.id} className={`glass tap carte-entree min-w-0 cursor-pointer p-4 ${hotIds.has(m.id) ? 'feu' : 'overflow-hidden'}`} style={{ '--entree-index': Math.min(i, 5), ...(hotIds.has(m.id) ? { background: 'var(--bg)' } : {}) } as CSSProperties} onClick={() => go(`#/match/${m.id}`)}
+              role="button" tabIndex={0} aria-label={`Analyser ${home.name} contre ${away.name}${hotIds.has(m.id) ? ', écart marqué' : ''}`}
               onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go(`#/match/${m.id}`); }}>
-              <div className="mb-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--muted)' }}>
-                <span>{m.league}</span><span>{formatKickoff(m.kickoff)}</span>
+              <div className="mb-3 flex items-center justify-between gap-2 text-xs font-semibold" style={{ color: 'var(--muted)' }}>
+                <span className="flex items-center gap-2">{m.league}{hotIds.has(m.id) && <FeuBadge />}</span><span>{formatKickoff(m.kickoff)}</span>
               </div>
               {[home, away].map((t) => (
                 <div key={t.id} className="flex items-center gap-3 py-1.5">

@@ -24,6 +24,15 @@ export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string)
           L’avantage statistique pondéré décrit des tendances récentes. Il ne promet aucun
           vainqueur : un match se joue aussi sur le contexte, les blessures et le jour même.
         </p>
+        <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+          Le score sur 100 reprend cette pondération par priorité, total des deux équipes
+          égal à 100. La note de risque vient de l’écart entre les deux scores : 40 points
+          ou plus = Modéré 6/10, de 20 à moins de 40 = Élevé 8/10, moins de 20 = Très
+          élevé 9/10, 10 étant le plus risqué. Moins de 5 matchs, plus de 3 stats sur 10
+          manquantes ou des données de plus de 24 h : le match est « Non noté », avec la
+          raison. Indication statistique, pas une prédiction. Parier comporte un risque
+          de perte.
+        </p>
       </div>
       <h2 className="mb-3 mt-6 flex items-center gap-2 text-lg font-bold"><IconBook size={21} /> Glossaire des stats</h2>
       <p className="mb-3 text-sm" style={{ color: 'var(--muted)' }}>Chaque stat expliquée simplement, dans l’ordre de priorité. « Non disponible » veut dire que la source ne fournit pas la donnée : rien n’est inventé.</p>
