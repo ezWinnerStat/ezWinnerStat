@@ -45,6 +45,32 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
   const pts = (n: number) => String(n).replace('.', ',');
   const groups = [...new Set(STAT_DEFS.map((d) => d.rank))];
 
+  // Résumé : les 3 plus gros écarts relatifs, stats manquantes ignorées.
+  // Écart relatif = |a - b| / plus grande des deux valeurs.
+  const biggestGaps = STAT_DEFS
+    .map((def) => {
+      const a = home.stats[def.key], b = away.stats[def.key];
+      if (a === null || b === null) return null;
+      const max = Math.max(a, b);
+      if (max <= 0) return null;
+      return { def, a, b, gap: Math.abs(a - b) / max, side: betterSide(def, a, b) };
+    })
+    .filter((g): g is NonNullable<typeof g> => g !== null && g.gap > 0)
+    .sort((x, y) => y.gap - x.gap || x.def.rank - y.def.rank)
+    .slice(0, 3);
+
+  const gapSentence = (g: (typeof biggestGaps)[number]) => {
+    const better = g.side === 0 ? home : away;
+    const betterValue = g.side === 0 ? g.a : g.b;
+    const otherValue = g.side === 0 ? g.b : g.a;
+    const values = `${fmt(betterValue, g.def.digits, g.def.suffix)} contre ${fmt(otherValue, g.def.digits, g.def.suffix)}`;
+    if (g.def.key === 'ppda') {
+      return `${better.name} presse plus fort, avec un PPDA plus bas : ${values}.`;
+    }
+    const label = g.def.label[1] && g.def.label[1] === g.def.label[1].toUpperCase() && g.def.label[1] !== g.def.label[1].toLowerCase() ? g.def.label : g.def.label.charAt(0).toLowerCase() + g.def.label.slice(1);
+    return `${better.name} a l’avantage sur ${label} : ${values}.`;
+  };
+
   return (
     <div className="screen-in">
       <button type="button" onClick={() => go('#/')} className="tap mb-4 font-semibold" style={{ color: 'var(--accent)' }}>← Matchs</button>
@@ -77,6 +103,27 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
           Ça décrit des tendances, ça ne promet aucun vainqueur : un match se joue aussi sur le contexte ci-dessous.
         </p>
       </div>
+
+      <section className="glass mt-3 p-4" aria-labelledby="plus-gros-ecarts">
+        <h2 id="plus-gros-ecarts" className="font-bold">Les 3 plus gros écarts</h2>
+        {biggestGaps.length > 0 ? (
+          <ul className="mt-2 space-y-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
+            {biggestGaps.map((g) => (
+              <li key={g.def.key} className="flex gap-2">
+                <span aria-hidden className="text-white">•</span>
+                <span>{gapSentence(g)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>
+            Aucun écart comparable dans les données disponibles.
+          </p>
+        )}
+        <p className="mt-3 text-xs" style={{ color: 'var(--muted)' }}>
+          Écarts relatifs entre les moyennes récentes. Une tendance, jamais une promesse de vainqueur.
+        </p>
+      </section>
 
       <p className="mt-3 text-sm" style={{ color: 'var(--muted)' }}>
         Moyennes sur les derniers matchs joués : {home.name} {home.sampleMatches ?? home.form.length} match{(home.sampleMatches ?? home.form.length) > 1 ? 's' : ''},
