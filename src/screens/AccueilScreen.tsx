@@ -2,8 +2,9 @@
 // Adapté aux données démo existantes, recherche conservée en haut de la page.
 import { useMemo, useState } from 'react';
 import type { DataMeta, Match, Team } from '../types';
-import { DataBadge, formatKickoff } from '../components/ui';
+import { DataAlert, DataBadge, formatKickoff } from '../components/ui';
 import '../components/effets.css';
+import { IconArrowRight, IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
 
 export interface MatchResume {
   id: string;
@@ -11,16 +12,18 @@ export interface MatchResume {
   kickoff: string;
   home: string;
   away: string;
+  favorite: boolean;
 }
 
 interface Props {
   meta: DataMeta;
   teams: Team[];
   matches: Match[];
+  favorites: string[];
   go: (hash: string) => void;
 }
 
-const glass = 'border border-white/15 bg-white/[0.08] backdrop-blur-2xl';
+const glass = 'border border-white/15 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]';
 
 type DayFilter = 'tous' | 'aujourdhui' | 'demain';
 
@@ -32,7 +35,7 @@ function isSameLocalDay(date: Date, reference: Date) {
     && date.getDate() === reference.getDate();
 }
 
-export default function AccueilScreen({ meta, teams, matches, go }: Props) {
+export default function AccueilScreen({ meta, teams, matches, favorites, go }: Props) {
   const [query, setQuery] = useState('');
   const [dayFilter, setDayFilter] = useState<DayFilter>('tous');
   const [leagueFilter, setLeagueFilter] = useState(ALL_LEAGUES);
@@ -62,6 +65,7 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
       return [home?.name, away?.name, m.league].some((s) => s?.toLowerCase().includes(q));
     })
     .map((m) => ({
+      favorite: favorites.includes(m.homeId) || favorites.includes(m.awayId),
       id: m.id,
       league: m.league,
       kickoff: formatKickoff(m.kickoff),
@@ -69,27 +73,34 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
       away: byId.get(m.awayId)?.name ?? 'Équipe inconnue',
     }));
 
-  const [next, ...others] = resumes;
+  // Favoris d'abord, ordre chronologique conservé dans chaque groupe.
+  const ordered = [...resumes].sort((a, b) => Number(b.favorite) - Number(a.favorite));
+  const [next, ...others] = ordered;
   const onOpen = (id: string) => go(`#/match/${id}`);
 
   return (
     <div className="text-white">
       <div className="mb-3 flex items-center justify-between gap-3">
         <DataBadge meta={meta} />
+        <button type="button" onClick={() => go('#/comparateur')}
+          className={`${glass} presse flex min-h-[44px] items-center gap-2 rounded-full px-4 font-bold`}>
+          <IconCompare size={19} /> Comparer
+        </button>
       </div>
 
-      <label className={`${glass} mb-4 flex min-h-[52px] items-center gap-2 rounded-3xl px-4 py-3`}>
-        <span aria-hidden>🔎</span>
+      <DataAlert meta={meta} />
+      <label className={`${glass} mb-4 mt-4 flex min-h-[52px] items-center gap-2 rounded-2xl px-4 py-2`}>
+        <IconSearch className="shrink-0 text-white/60" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher une équipe ou une ligue…"
           className="w-full bg-transparent text-base text-white outline-none placeholder:text-white/40"
           aria-label="Rechercher une équipe ou une ligue" />
         {query && (
           <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center text-lg text-white/60">✕</button>
+            className="presse flex min-h-[44px] min-w-[44px] items-center justify-center text-white/60"><IconClose size={20} /></button>
         )}
       </label>
 
-      <div className="mb-4 space-y-3" aria-label="Filtres des matchs">
+      <div className="mb-4 space-y-2" aria-label="Filtres des matchs">
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="Filtrer par jour">
           {([
             ['aujourdhui', 'Aujourd’hui'],
@@ -103,7 +114,7 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setDayFilter(value)}
-                className={`${active ? 'border border-white bg-white text-black' : `${glass} text-white`} presse min-h-[48px] rounded-full px-3 font-semibold`}
+                className={`${active ? 'border border-white bg-white text-black' : `${glass} text-white`} presse min-h-[44px] rounded-full px-3 text-sm font-semibold`}
               >
                 {label}
               </button>
@@ -117,17 +128,18 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
             value={leagueFilter}
             onChange={(e) => setLeagueFilter(e.target.value)}
             aria-label="Filtrer par championnat"
-            className="min-h-[44px] w-full bg-transparent text-base font-semibold text-white outline-none [&>option]:bg-black [&>option]:text-white"
+            className="min-h-[44px] w-full appearance-none bg-transparent text-base font-semibold text-white outline-none [&>option]:bg-black [&>option]:text-white"
           >
             {leagues.map((league) => (
               <option key={league} value={league}>{league}</option>
             ))}
           </select>
+          <IconChevronDown size={20} className="shrink-0 text-white/55" />
         </label>
 
         <div className="flex min-h-[44px] items-center justify-between gap-3 px-1">
           <p className="text-sm text-white/60" aria-live="polite">
-            {resumes.length} match{resumes.length > 1 ? 's' : ''}
+            {ordered.length} match{ordered.length > 1 ? 's' : ''}{ordered.some((m) => m.favorite) ? ' · favoris en premier' : ''}
           </p>
           {hasActiveFilter && (
             <button
@@ -152,13 +164,13 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
       {next && (
         <button type="button" onClick={() => onOpen(next.id)}
           aria-label={`Analyser ${next.home} contre ${next.away}`}
-          className={`${glass} presse entree courbe w-full rounded-[28px] p-6 text-left`}>
-          <span className="block text-sm text-white/60">{next.league}, {next.kickoff}</span>
-          <span className="mt-4 block text-3xl font-bold leading-tight">{next.home}</span>
-          <span className="block text-lg text-white/50">contre</span>
-          <span className="block text-3xl font-bold leading-tight">{next.away}</span>
-          <span className="mt-5 flex min-h-[48px] items-center justify-center rounded-full bg-white py-3 text-center font-semibold text-black">
-            Analyser le match
+          className={`${glass} glass-blur presse entree courbe w-full rounded-3xl p-5 text-left`}>
+          <span className="flex items-baseline justify-between gap-3 text-[13px] font-semibold text-white/60"><span className="flex min-w-0 items-center gap-1.5 truncate">{next.favorite && <IconStar size={15} filled />}{next.league}{next.favorite ? ' · Favori' : ''}</span><span className="num shrink-0">{next.kickoff}</span></span>
+          <span className="mt-5 block text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">{next.home}</span>
+          <span className="my-1 block text-sm font-semibold uppercase tracking-[0.18em] text-white/45">contre</span>
+          <span className="block text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">{next.away}</span>
+          <span className="mt-5 flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-white px-4 py-3 text-center font-bold text-black">
+            Analyser le match <IconArrowRight size={20} />
           </span>
         </button>
       )}
@@ -169,9 +181,12 @@ export default function AccueilScreen({ meta, teams, matches, go }: Props) {
             <li key={m.id}>
               <button type="button" onClick={() => onOpen(m.id)}
                 aria-label={`Analyser ${m.home} contre ${m.away}`}
-                className="presse min-h-[64px] w-full py-3 text-left">
-                <span className="block font-semibold">{m.home} – {m.away}</span>
-                <span className="block text-xs text-white/55">{m.league}, {m.kickoff}</span>
+                className="presse flex min-h-[64px] w-full items-center justify-between gap-3 py-3 text-left">
+                <span className="min-w-0">
+                  <span className="block truncate text-[17px] font-bold leading-tight">{m.home} – {m.away}</span>
+                  <span className="mt-1 flex items-center gap-1.5 truncate text-[13px] text-white/55">{m.favorite && <IconStar size={14} filled />}{m.league}{m.favorite ? ' · Favori' : ''}</span>
+                </span>
+                <span className="num shrink-0 text-right text-[13px] font-semibold text-white/70">{m.kickoff}</span>
               </button>
             </li>
           ))}

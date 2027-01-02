@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
+import { IconSearch } from '../components/icons';
 
 interface Props {
   meta: DataMeta;
@@ -16,7 +17,7 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
   const [query, setQuery] = useState('');
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const q = query.trim().toLowerCase();
-  const visible = matches.filter((m) => {
+  const visible = [...matches].sort((a, b) => Number(favorites.includes(b.homeId) || favorites.includes(b.awayId)) - Number(favorites.includes(a.homeId) || favorites.includes(a.awayId))).filter((m) => {
     if (!q) return true;
     const home = byId.get(m.homeId), away = byId.get(m.awayId);
     return [home?.name, away?.name, m.league].some((s) => s?.toLowerCase().includes(q));
@@ -33,7 +34,7 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
       </header>
 
       <label className="glass mt-5 flex items-center gap-2 px-4 py-3">
-        <span aria-hidden>🔎</span>
+        <IconSearch className="shrink-0" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Rechercher une équipe ou une ligue…"
           className="w-full bg-transparent text-base outline-none" aria-label="Rechercher une équipe ou une ligue" />
         {query && <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')} className="tap text-lg" style={{ color: 'var(--muted)' }}>✕</button>}

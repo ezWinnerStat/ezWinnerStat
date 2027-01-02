@@ -1,6 +1,7 @@
 // Composants partagés, réutilisables sur tous les écrans.
 import type { ReactNode } from 'react';
 import type { DataMeta, Result, Team } from '../types';
+import { IconStar } from './icons';
 
 /** Source et date du jeu de données réel affiché, jamais de mélange avec du fictif. */
 export function DataBadge({ meta }: { meta: DataMeta }) {
@@ -11,7 +12,7 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
-      Source : {meta.source} · Mis à jour le {label}
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" /> Source : {meta.source} · Mis à jour le {label}
     </span>
   );
 }
@@ -42,9 +43,9 @@ export function StarButton({ active, onToggle, label }: { active: boolean; onTog
     <button type="button" aria-label={label} aria-pressed={active}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="tap inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl"
+      className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       style={{ background: active ? 'var(--accent-soft)' : 'var(--glass)', color: active ? 'var(--accent)' : 'var(--muted)', border: '1px solid var(--border)' }}>
-      {active ? '★' : '☆'}
+      <IconStar size={21} filled={active} />
     </button>
   );
 }
@@ -67,4 +68,28 @@ export function formatKickoff(kickoff: string | null): string {
 export function fmt(value: number | null, digits = 2, suffix = ''): string {
   if (value === null || value === undefined) return 'Non disponible';
   return value.toFixed(digits).replace('.', ',') + suffix;
+}
+
+import { IconAlert } from './icons';
+/** Alerte honnêteté : échantillon < 5 matchs et/ou données de plus de 24 h. */
+export function DataAlert({ meta, teams = [] }: { meta: DataMeta; teams?: Team[] }) {
+  const ageMs = Date.now() - Date.parse(meta.updatedAt);
+  const stale = Number.isFinite(ageMs) && ageMs > 24 * 60 * 60 * 1000;
+  const low = teams.filter((t) => (t.sampleMatches ?? t.form.length) < 5);
+  if (!stale && low.length === 0) return null;
+  const date = new Date(meta.updatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="glass mt-3 flex gap-3 p-4" role="alert">
+      <IconAlert size={22} className="mt-0.5 shrink-0" />
+      <div className="text-sm leading-relaxed">
+        <p className="font-bold">À lire avec prudence</p>
+        {stale && <p style={{ color: 'var(--muted)' }}>Données de plus de 24 h : dernière mise à jour le {date}.</p>}
+        {low.map((t) => (
+          <p key={t.id} style={{ color: 'var(--muted)' }}>
+            {t.name} : moyennes sur {t.sampleMatches ?? t.form.length} match{(t.sampleMatches ?? t.form.length) > 1 ? 's' : ''} seulement, moins de 5.
+          </p>
+        ))}
+      </div>
+    </div>
+  );
 }

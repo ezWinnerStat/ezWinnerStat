@@ -7,13 +7,13 @@ import './effets.css';
 export interface Page {
   id: string;
   title: string;
-  icon: string;
+  icon: ReactNode;
   content: ReactNode;
 }
 
 const glass =
-  'border border-white/15 bg-white/[0.08] backdrop-blur-2xl backdrop-saturate-150 ' +
-  'shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]';
+  'border border-white/15 bg-white/[0.07] ' +
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]';
 
 interface Props {
   pages: Page[];
@@ -68,9 +68,9 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
           <section
             key={p.id}
             aria-label={p.title}
-            className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-[calc(env(safe-area-inset-top)+1.25rem)]"
+            className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)]"
           >
-            <h1 className="mb-4 text-[34px] font-bold tracking-tight">{p.title}</h1>
+            <h1 className="mb-3 text-[32px] font-bold leading-none tracking-[-0.03em]">{p.title}</h1>
             {p.content}
           </section>
         ))}
@@ -78,7 +78,7 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
 
       <nav
         aria-label="Navigation principale"
-        className={`${glass} absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] flex rounded-full p-1.5`}
+        className={`${glass} glass-blur absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] flex rounded-full p-1.5`}
       >
         {pages.map((p, i) => (
           <button
@@ -90,7 +90,7 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
               i === active ? 'bg-white/20 text-white' : 'text-white/55'
             }`}
           >
-            <span aria-hidden className="text-lg">{p.icon}</span>
+            <span aria-hidden className="flex h-6 items-center">{p.icon}</span>
             {p.title}
           </button>
         ))}

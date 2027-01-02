@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { DataMeta, Team } from '../types';
 import { STAT_DEFS } from '../data/statDefs';
 import { DataBadge, FormDots, StarButton, TeamBadge, fmt } from '../components/ui';
+import { IconHome, IconPlane } from '../components/icons';
 
 interface Props {
   meta: DataMeta;
@@ -69,7 +70,7 @@ export default function TeamScreen({ meta, team, favorites, toggleFavorite, go }
             <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
               style={{ background: f.result === 'V' ? 'var(--good)' : f.result === 'D' ? 'var(--bad)' : 'var(--draw)' }}>{f.result}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{f.home ? '🏠' : '✈️'} {f.opponent}</span>
+              <span className="block truncate font-semibold">{f.home ? <IconHome size={17} className="inline" /> : <IconPlane size={17} className="inline" />} {f.opponent}</span>
               <span className="block text-xs" style={{ color: 'var(--muted)' }}>{f.opponentLevel ? `Adversaire de niveau ${f.opponentLevel.toLowerCase()}` : 'Niveau de l’adversaire : non disponible'}</span>
             </span>
             <span className="font-extrabold tabular-nums">{f.scoreFor} – {f.scoreAgainst}</span>

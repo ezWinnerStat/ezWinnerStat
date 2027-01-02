@@ -1,6 +1,7 @@
 // Écran Favoris : équipes suivies (persistées localement) et leurs matchs.
 import type { Match, Team } from '../types';
 import { FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
+import { IconStar } from '../components/icons';
 
 interface Props {
   teams: Team[];
@@ -22,7 +23,7 @@ export default function Favorites({ teams, matches, favorites, toggleFavorite, g
 
       {favTeams.length === 0 ? (
         <div className="glass mt-6 p-6 text-center">
-          <p className="text-4xl" aria-hidden>☆</p>
+          <p className="flex justify-center" aria-hidden><IconStar size={36} /></p>
           <p className="mt-2 font-bold">Aucun favori pour l’instant</p>
           <p className="mt-1 text-sm" style={{ color: 'var(--muted)' }}>Touche l’étoile d’une équipe sur l’accueil pour la suivre ici.</p>
           <button type="button" onClick={() => go('#/')} className="tap mt-4 rounded-full px-5 py-2.5 font-bold" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>

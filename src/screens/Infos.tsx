@@ -2,6 +2,7 @@
 import { DataBadge } from '../components/ui';
 import type { DataMeta } from '../types';
 import { STAT_DEFS } from '../data/statDefs';
+import { IconBook, IconCompass, IconSettings } from '../components/icons';
 
 export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string) => void }) {
   return (
@@ -18,27 +19,25 @@ export default function Infos({ meta, go }: { meta: DataMeta; go: (hash: string)
         </p>
       </div>
       <div className="glass mt-3 p-4">
-        <p className="font-bold">🧭 Indications, jamais de promesse</p>
+        <p className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Indications, jamais de promesse</p>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
           L’avantage statistique pondéré décrit des tendances récentes. Il ne promet aucun
           vainqueur : un match se joue aussi sur le contexte, les blessures et le jour même.
         </p>
       </div>
-      <h2 className="mb-3 mt-6 text-lg font-bold">Les 10 stats, par priorité</h2>
+      <h2 className="mb-3 mt-6 flex items-center gap-2 text-lg font-bold"><IconBook size={21} /> Glossaire des stats</h2>
+      <p className="mb-3 text-sm" style={{ color: 'var(--muted)' }}>Chaque stat expliquée simplement, dans l’ordre de priorité. « Non disponible » veut dire que la source ne fournit pas la donnée : rien n’est inventé.</p>
       <div className="glass divide-y p-2" style={{ borderColor: 'var(--border)' }}>
-        {[...new Set(STAT_DEFS.map((d) => d.rank))].map((rank) => {
-          const def = STAT_DEFS.find((d) => d.rank === rank)!;
-          return (
-            <p key={rank} className="px-2 py-2.5 text-sm">
-              <strong>{rank}. {def.label.replace(/ (créés|concédés|subis)$/, '')}</strong>
-              <span style={{ color: 'var(--muted)' }}> — {def.hint}</span>
-            </p>
-          );
-        })}
+        {STAT_DEFS.map((def) => (
+          <article key={def.key} className="px-2 py-3">
+            <h3 className="font-bold">{def.rank}. {def.label}</h3>
+            <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>{def.glossary}</p>
+          </article>
+        ))}
       </div>
       <button type="button" onClick={() => go('#/reglages')}
         className="glass tap mt-4 flex min-h-[44px] w-full items-center justify-center px-4 py-3 font-bold">
-        ⚙️ Réglages
+        <span className="inline-flex items-center gap-2"><IconSettings size={20} /> Réglages</span>
       </button>
     </div>
   );
