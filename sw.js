@@ -1,7 +1,7 @@
 /* ezWinnerStat — service worker PWA.
    BUMPER LA VERSION À CHAQUE PUBLICATION : le nouveau cache remplace l'ancien,
    les joueurs reçoivent la nouvelle version sans effacer leurs données. */
-const CACHE = 'ezwinnerstat-v7';
+const CACHE = 'ezwinnerstat-v8';
 const PRECACHE = [
   './',
   './index.html',
@@ -42,6 +42,22 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('./index.html')),
+    );
+    return;
+  }
+
+  // Données des matchs : réseau d'abord, dernière copie seulement hors ligne.
+  if (url.pathname.endsWith('/data/matches.json')) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || Response.error())),
     );
     return;
   }
