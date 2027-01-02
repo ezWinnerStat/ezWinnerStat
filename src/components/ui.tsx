@@ -17,6 +17,16 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
   );
 }
 
+/** Badge des matchs en feu : écart de score marqué, match noté. */
+export function FeuBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold text-white"
+      style={{ background: 'linear-gradient(90deg, #ff9500, #ff3b30)' }}>
+      🔥 Écart marqué
+    </span>
+  );
+}
+
 export function TeamBadge({ team, size = 40 }: { team: Team; size?: number }) {
   return (
     <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
