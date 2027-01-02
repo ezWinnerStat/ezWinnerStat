@@ -10,8 +10,8 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
     ? meta.updatedAt
     : date.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium leading-tight"
-      style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+    <span className="liquid-control inline-flex min-w-0 items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-medium leading-tight"
+      style={{ color: 'var(--accent)' }}>
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" /> Source : {meta.source} · Mis à jour le {label}
     </span>
   );

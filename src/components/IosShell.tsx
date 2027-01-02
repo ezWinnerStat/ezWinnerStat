@@ -10,9 +10,7 @@ export interface Page {
   content: ReactNode;
 }
 
-const glass =
-  'border border-white/12 bg-black/45 ' +
-  'shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]';
+const glass = 'liquid-floating';
 
 interface Props {
   pages: Page[];
@@ -77,18 +75,20 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
             aria-label={p.title}
             className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+7.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)]"
           >
-            <h1 className="mb-3 text-[30px] font-bold leading-none tracking-[-0.03em]">{p.title}</h1>
+            <h1 className="mb-3 text-[34px] font-bold leading-none tracking-[-0.035em]">{p.title}</h1>
             {p.content}
           </section>
         ))}
       </div>
 
+      {/* Scroll edge : le contenu se dissout sous la pilule flottante. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
       <nav
         aria-label="Navigation principale"
-        className={`${glass} glass-blur absolute inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] flex rounded-full p-1.5`}
+        className={`${glass} absolute inset-x-5 bottom-[calc(env(safe-area-inset-bottom)+0.85rem)] z-20 flex rounded-full p-1.5`}
       >
         <span aria-hidden
-          className={`onglet-indicateur ${swiping ? 'onglet-indicateur--balayage' : ''} pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full bg-white/20`}
+          className={`onglet-indicateur ${swiping ? 'onglet-indicateur--balayage' : ''} pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full border border-white/25 bg-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_18px_rgba(0,0,0,0.35)]`}
           style={{
             width: `calc((100% - 0.75rem) / ${pages.length})`,
             transform: `translateX(${progress * 100}%)`,

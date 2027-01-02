@@ -67,8 +67,8 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
   return (
     <div key={match.id} className={leaving ? 'match-sortie' : 'match-entree'}>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <button type="button" onClick={back} className="tap flex min-h-[44px] items-center gap-2 font-bold" style={{ color: 'var(--accent)' }}><IconArrowLeft size={20} /> Matchs</button>
-        <button type="button" onClick={shareMatch} className="glass tap flex min-h-[44px] items-center gap-2 px-4 font-bold">
+        <button type="button" onClick={back} className="liquid-control tap flex min-h-[46px] items-center gap-1.5 rounded-full px-4 font-bold"><IconArrowLeft size={20} /> Matchs</button>
+        <button type="button" onClick={shareMatch} className="liquid-control tap flex min-h-[46px] items-center gap-2 rounded-full px-4 font-bold">
           <IconShare size={19} /> Partager
         </button>
       </div>
@@ -83,7 +83,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
       </div>
 
       <DataAlert meta={meta} teams={[home, away]} />
-      <div className="glass glass-blur carte-entree mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-4" style={{ '--entree-index': 0 } as CSSProperties}>
+      <div className="glass glass-blur carte-entree mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-5" style={{ '--entree-index': 0 } as CSSProperties}>
         {[home, away].map((t, i) => (
           <div key={t.id} className={`flex flex-col items-center gap-2 text-center ${i === 1 ? 'order-3' : ''}`}>
             <TeamBadge team={t} size={52} />
@@ -96,7 +96,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         <span className="order-2 pt-4 text-sm font-extrabold tracking-[0.16em]" style={{ color: 'var(--faint)' }}>VS</span>
       </div>
 
-      <section className="glass carte-entree mt-3 p-4" aria-labelledby="score-match" style={{ '--entree-index': 1 } as CSSProperties}>
+      <section className="glass carte-entree mt-3 p-5" aria-labelledby="score-match" style={{ '--entree-index': 1 } as CSSProperties}>
         <h2 id="score-match" className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Score statistique</h2>
         {homeScore === null || awayScore === null ? (
           <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>Score : Non disponible, aucune stat comparable.</p>
@@ -132,7 +132,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
           {summary.map((s, i) => <p key={i}>{s}</p>)}
         </div>
 
-        <div className="mt-5 rounded-3xl border-2 p-4 text-center" style={{ borderColor: riskColor(risk) }} role="note">
+        <div className="mt-5 rounded-[20px] border p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]" style={{ borderColor: riskColor(risk), background: `color-mix(in srgb, ${riskColor(risk)} 11%, rgba(0,0,0,.55))` }} role="note">
           {risk ? (
             <>
               <p className="text-[13px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'var(--muted)' }}>Risque</p>
@@ -150,7 +150,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--muted)' }}>{DISCLAIMER}</p>
       </section>
 
-      <section className="glass carte-entree mt-3 p-4" aria-labelledby="plus-gros-ecarts" style={{ '--entree-index': 2 } as CSSProperties}>
+      <section className="glass carte-entree mt-3 p-5" aria-labelledby="plus-gros-ecarts" style={{ '--entree-index': 2 } as CSSProperties}>
         <h2 id="plus-gros-ecarts" className="font-bold">Les 3 plus gros écarts</h2>
         {biggestGaps.length > 0 ? (
           <ul className="mt-2 space-y-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>

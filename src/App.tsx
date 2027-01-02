@@ -234,8 +234,8 @@ export default function App() {
       </main>
 
       {/* Mobile : barre d'onglets en bas, effet verre */}
-      <nav className="glass glass-strong glass-blur fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">
-        <span aria-hidden className="onglet-indicateur pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-2xl"
+      <nav className="liquid-floating fixed inset-x-5 bottom-[calc(env(safe-area-inset-bottom)+0.85rem)] z-10 flex gap-1 rounded-full p-1.5 md:hidden" aria-label="Navigation principale">
+        <span aria-hidden className="onglet-indicateur pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-full border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
           style={{
             width: 'calc((100% - 0.75rem - 0.75rem) / 4)',
             transform: `translateX(calc(${Math.max(0, TABS.findIndex((t) => t.hash === activeTab)) * 100}% + ${Math.max(0, TABS.findIndex((t) => t.hash === activeTab)) * 0.25}rem))`,
