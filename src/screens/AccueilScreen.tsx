@@ -1,9 +1,8 @@
 // Accueil original ezWinnerStat : le prochain match en grand, les autres en liste.
 // Adapté aux données démo existantes, recherche conservée en haut de la page.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataAlert, DataBadge, formatKickoff } from '../components/ui';
-import '../components/effets.css';
 import { IconArrowRight, IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
 
 export interface MatchResume {
@@ -164,7 +163,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       {next && (
         <button type="button" onClick={() => onOpen(next.id)}
           aria-label={`Analyser ${next.home} contre ${next.away}`}
-          className={`${glass} glass-blur presse entree courbe w-full rounded-3xl p-5 text-left`}>
+          className={`${glass} glass-blur presse carte-entree courbe w-full rounded-3xl p-5 text-left`} style={{ '--entree-index': 0 } as CSSProperties}>
           <span className="flex items-baseline justify-between gap-3 text-[13px] font-semibold text-white/60"><span className="flex min-w-0 items-center gap-1.5 truncate">{next.favorite && <IconStar size={15} filled />}{next.league}{next.favorite ? ' · Favori' : ''}</span><span className="num shrink-0">{next.kickoff}</span></span>
           <span className="mt-5 block text-[32px] font-bold leading-[1.05] tracking-[-0.03em]">{next.home}</span>
           <span className="my-1 block text-sm font-semibold uppercase tracking-[0.18em] text-white/45">contre</span>
@@ -176,9 +175,9 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
       )}
 
       {others.length > 0 && (
-        <ul className={`${glass} entree courbe mt-4 divide-y divide-white/10 rounded-3xl px-4`}>
-          {others.map((m) => (
-            <li key={m.id}>
+        <ul className={`${glass} courbe mt-4 divide-y divide-white/10 rounded-3xl px-4`}>
+          {others.map((m, i) => (
+            <li key={m.id} className="carte-entree" style={{ '--entree-index': Math.min(i + 1, 5) } as CSSProperties}>
               <button type="button" onClick={() => onOpen(m.id)}
                 aria-label={`Analyser ${m.home} contre ${m.away}`}
                 className="presse flex min-h-[64px] w-full items-center justify-between gap-3 py-3 text-left">

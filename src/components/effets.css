@@ -1,19 +1,90 @@
-/* Pression, entrée en douceur et courbes. */
-.presse {
+/* Animations ezWinnerStat — source unique.
+   Durées et courbe : toutes les animations passent par ces variables.
+   Propriétés animées : transform et opacity seulement, jamais le flou. */
+:root {
+  --rapide: 100ms;
+  --normal: 250ms;
+  --lent: 400ms;
+  --courbe: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Appui : enfoncement en --rapide, retour en --normal. */
+.presse, .tap {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform .18s ease, opacity .16s ease, background-color .16s ease;
+  transition: transform var(--normal) var(--courbe), opacity var(--normal) var(--courbe);
 }
-.presse:active { transform: scale(.975); opacity: .85; transition-duration: .08s; }
+.presse:active, .tap:active {
+  transform: scale(.96);
+  opacity: .88;
+  transition-duration: var(--rapide);
+}
 
-.entree { animation: entree .24s ease both; }
-@keyframes entree { from { opacity: 0; transform: translateY(6px); } }
+/* Apparition des cartes : fondu + 12 px vers le haut,
+   décalage de 40 ms, plafonné à la 6e carte (index 0 à 5). */
+.carte-entree {
+  animation: carte-entree var(--normal) var(--courbe) both;
+  animation-delay: calc(min(var(--entree-index, 0), 5) * 40ms);
+}
+@keyframes carte-entree {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Écrans génériques : fondu seul, sans déplacement concurrent des cartes. */
+.screen-in { animation: screen-in var(--normal) var(--courbe) both; }
+@keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Match : ouverture en glissement depuis la droite,
+   retour en glissement vers la droite. */
+.match-entree { animation: match-entree var(--normal) var(--courbe) both; }
+@keyframes match-entree {
+  from { opacity: 0; transform: translateX(48px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.match-sortie { animation: match-sortie var(--normal) var(--courbe) both; }
+@keyframes match-sortie {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(48px); }
+}
+
+/* Barres de stats : remplissage unique en scaleX, en --lent.
+   La barre de gauche grandit depuis le centre, celle de droite aussi. */
+.bar-fill {
+  transform-origin: left center;
+  animation: bar-in var(--lent) var(--courbe) both;
+}
+.bar-fill--gauche { transform-origin: right center; }
+@keyframes bar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Indicateur d'onglets : position pilotée par le balayage (transform inline),
+   transition seulement hors balayage pour les changements d'onglet au clic. */
+.onglet-indicateur {
+  transition: transform var(--normal) var(--courbe), opacity var(--normal) var(--courbe);
+  will-change: transform;
+}
+.onglet-indicateur--balayage { transition: none; }
+
+/* Favori : petit rebond de l'étoile. */
+.etoile-rebond { display: inline-flex; animation: etoile-rebond var(--normal) var(--courbe) both; }
+@keyframes etoile-rebond {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.28); }
+  75% { transform: scale(.92); }
+  100% { transform: scale(1); }
+}
+
+/* Chargement : squelettes à pulsation douce (opacity seulement). */
+.skeleton { animation: skeleton calc(var(--lent) * 3) var(--courbe) infinite; }
+@keyframes skeleton { 0%, 100% { opacity: .45; } 50% { opacity: .85; } }
 
 /* Courbe continue là où le navigateur la gère ; sinon coins arrondis normaux. */
 .courbe { corner-shape: squircle; }
 
+/* Animations réduites : aucun déplacement, aucune pulsation. */
 @media (prefers-reduced-motion: reduce) {
-  .presse { transition: none; }
-  .presse:active { transform: none; }
-  .entree { animation: none; }
+  .presse, .tap, .onglet-indicateur { transition: none; }
+  .presse:active, .tap:active { transform: none; }
+  .carte-entree, .screen-in, .match-entree, .match-sortie,
+  .bar-fill, .etoile-rebond, .skeleton { animation: none; }
 }
