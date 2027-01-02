@@ -1,11 +1,12 @@
 /* ezWinnerStat — service worker PWA.
    BUMPER LA VERSION À CHAQUE PUBLICATION : le nouveau cache remplace l'ancien,
    les joueurs reçoivent la nouvelle version sans effacer leurs données. */
-const CACHE = 'ezwinnerstat-v9';
+const CACHE = 'ezwinnerstat-v10';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './data/matches.json',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
 ];
