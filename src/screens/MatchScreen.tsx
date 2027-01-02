@@ -5,7 +5,7 @@ import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
 import { DataAlert, DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
 import { IconArrowLeft, IconBattery, IconCard, IconChart, IconCompass, IconHealth, IconHome, IconPlane, IconShare, IconStadium } from '../components/icons';
-import { DISCLAIMER, analyseMatch, bettorSummary, gapSentence } from '../lib/score';
+import { DISCLAIMER, analyseMatch, bettorSummary, gapSentence, riskColor } from '../lib/score';
 
 interface Props {
   meta: DataMeta;
@@ -122,7 +122,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
               </div>
             </div>
             <p className="mt-2 text-xs" style={{ color: 'var(--muted)' }}>
-              Pondération des 10 stats par priorité, total des deux scores = 100. Écart : {scoreGap} points.
+              Chaque stat partage ses points selon l’écart réel, pondéré par priorité. Petit écart, score proche de 50-50 ; jamais d’extrême. Total = 100, écart : {scoreGap} points.
             </p>
           </>
         )}
@@ -132,17 +132,19 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
           {summary.map((s, i) => <p key={i}>{s}</p>)}
         </div>
 
-        <div className="mt-4 rounded-2xl border p-3" style={{ borderColor: 'var(--border)' }} role="note">
+        <div className="mt-5 rounded-3xl border-2 p-4 text-center" style={{ borderColor: riskColor(risk) }} role="note">
           {risk ? (
-            <p className="text-sm leading-relaxed">
-              <span className="font-bold">Note de risque : {risk.label}, {risk.note}/10</span>
-              <span style={{ color: 'var(--muted)' }}> (10 = le plus risqué, écart de score de {scoreGap} points).</span>
-            </p>
+            <>
+              <p className="text-[13px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'var(--muted)' }}>Risque</p>
+              <p className="num mt-1 text-[34px] font-extrabold leading-none" style={{ color: riskColor(risk) }}>{risk.label} · {risk.note}/10</p>
+              <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>10 = le plus risqué, écart de score de {scoreGap} points.</p>
+            </>
           ) : (
-            <p className="text-sm leading-relaxed">
-              <span className="font-bold">Note de risque : Non noté</span>
-              <span style={{ color: 'var(--muted)' }}> — {unratedReasons.join(' ; ')}.</span>
-            </p>
+            <>
+              <p className="text-[13px] font-extrabold uppercase tracking-[0.22em]" style={{ color: 'var(--muted)' }}>Risque</p>
+              <p className="mt-1 text-[28px] font-extrabold leading-none" style={{ color: riskColor(null) }}>Non noté</p>
+              <p className="mt-2 text-sm" style={{ color: 'var(--muted)' }}>{unratedReasons.join(' ; ')}.</p>
+            </>
           )}
         </div>
         <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--muted)' }}>{DISCLAIMER}</p>

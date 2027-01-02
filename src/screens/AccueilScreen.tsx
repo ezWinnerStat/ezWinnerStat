@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataAlert, DataBadge, FeuBadge, formatKickoff } from '../components/ui';
-import { DISCLAIMER, analyseMatch, hotMatches } from '../lib/score';
+import { DISCLAIMER, analyseMatch, hotMatches, riskColor } from '../lib/score';
 import { groupMatches } from '../lib/grouping';
 import { GroupControls, GroupHeader, useGroupPrefs } from '../components/GroupControls';
 import { IconChevronDown, IconClose, IconCompare, IconSearch, IconStar } from '../components/icons';
@@ -82,11 +82,12 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
         home: home?.name ?? 'Équipe inconnue',
         away: away?.name ?? 'Équipe inconnue',
         score: analysis && analysis.homeScore !== null ? `${analysis.homeScore} – ${analysis.awayScore}` : null,
-        risk: analysis?.risk ? `Risque ${analysis.risk.label} ${analysis.risk.note}/10` : 'Non noté',
+        risk: analysis?.risk ? `Risque ${analysis.risk.label} ${analysis.risk.note}/10` : 'Risque non noté',
+        riskColor: riskColor(analysis?.risk ?? null),
       };
     });
 
-  // Matchs en feu : écart de score ≥ 40 et match noté, 3 maximum.
+  // Matchs en feu : écart de score ≥ 25 et match noté, 3 maximum.
   const hot = useMemo(() => hotMatches(meta, matches, teams), [meta, matches, teams]);
   const hotIds = useMemo(() => new Set(hot.map((h) => h.match.id)), [hot]);
   const items = resumes.map((r) => ({ ...r, hot: hotIds.has(r.id) }));
@@ -188,7 +189,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
                 <span className="mt-1 flex items-baseline justify-between gap-3 text-sm text-white/60">
                   <span className="truncate">{m.league}</span>
                   <span className="num shrink-0 font-bold text-white">
-                    Score {analysis.homeScore} – {analysis.awayScore} · Risque {analysis.risk!.label} {analysis.risk!.note}/10
+                    Score {analysis.homeScore} – {analysis.awayScore} · <span style={{ color: riskColor(analysis.risk) }}>Risque {analysis.risk!.label} {analysis.risk!.note}/10</span>
                   </span>
                 </span>
               </button>
@@ -237,7 +238,7 @@ export default function AccueilScreen({ meta, teams, matches, favorites, go }: P
                       <span className="block text-[21px] font-bold leading-tight">{m.away}</span>
                       <span className="mt-3 flex items-center justify-between gap-3 text-sm">
                         <span className="num font-bold">{m.score ? `Score ${m.score}` : 'Score non disponible'}</span>
-                        <span className="text-white/60">{m.risk}</span>
+                        <span className="num text-[17px] font-extrabold uppercase tracking-wide" style={{ color: m.riskColor }}>{m.risk}</span>
                       </span>
                     </button>
                   ))}

@@ -1,6 +1,10 @@
 // Score pondéré, résumé informatif, note de risque et matchs en feu.
-// Pondération historique de l'app : rang 1 = 10 points, rang 10 = 1 point,
-// les lignes « pour / contre » d'un même rang se partagent ses points.
+// Score proportionnel : chaque stat partage ses points selon l'écart réel
+// entre les deux valeurs (part = valeur / somme des deux, inversée si plus
+// bas = meilleur), pondéré par priorité (rang 1 = 10 points, rang 10 = 1,
+// lignes « pour / contre » d'un même rang partagées). Un petit écart donne
+// donc un score proche de 50-50, jamais un 100-0 trompeur. Borne dure :
+// le score reste entre 20 et 80, même si une équipe domine tout.
 // Résumé informatif seulement : aucune cote, aucune mise, aucun lien de paris.
 import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
@@ -15,6 +19,12 @@ export interface Gap {
   gap: number;
   /** 0 = domicile meilleur, 1 = extérieur meilleur, -1 = égalité. */
   side: 0 | 1 | -1;
+}
+
+/** Couleur de la note de risque : jamais « sûr », le vert reste un risque modéré. */
+export function riskColor(risk: RiskNote | null): string {
+  if (!risk) return 'var(--muted)';
+  return risk.label === 'Modéré' ? '#34d399' : risk.label === 'Élevé' ? '#facc15' : '#f87171';
 }
 
 export interface RiskNote {
@@ -63,15 +73,19 @@ export function analyseMatch(meta: DataMeta, home: Team, away: Team, now = Date.
     const weight = (11 - def.rank) / STAT_DEFS.filter((d) => d.rank === def.rank).length;
     compared += weight;
     const side = betterSide(def, a, b);
-    if (side === 0) homePoints += weight;
-    else if (side === 1) awayPoints += weight;
-    else { homePoints += weight / 2; awayPoints += weight / 2; }
+    // Part proportionnelle de l'équipe à domicile sur cette stat.
+    const total = a + b;
+    const homeShare = total > 0 ? (def.lowerBetter ? b / total : a / total) : 0.5;
+    homePoints += weight * homeShare;
+    awayPoints += weight * (1 - homeShare);
     const max = Math.max(a, b);
     if (max > 0 && a !== b) gaps.push({ def, a, b, gap: Math.abs(a - b) / max, side });
   }
   gaps.sort((x, y) => y.gap - x.gap || x.def.rank - y.def.rank);
 
-  const homeScore = compared > 0 ? Math.round((homePoints / compared) * 100) : null;
+  const rawScore = compared > 0 ? (homePoints / compared) * 100 : null;
+  // Borne 20-80 : aucun score extrême, même domination totale.
+  const homeScore = rawScore === null ? null : Math.round(Math.min(80, Math.max(20, rawScore)));
   const awayScore = homeScore === null ? null : 100 - homeScore;
   const scoreGap = homeScore === null || awayScore === null ? null : Math.abs(homeScore - awayScore);
   const missingStats = incompleteRanks.size;
@@ -90,8 +104,10 @@ export function analyseMatch(meta: DataMeta, home: Team, away: Team, now = Date.
 
   let risk: RiskNote | null = null;
   if (unratedReasons.length === 0 && scoreGap !== null) {
-    if (scoreGap >= 40) risk = { label: 'Modéré', note: 6 };
-    else if (scoreGap >= 20) risk = { label: 'Élevé', note: 8 };
+    // Seuils recalibrés sur le score proportionnel (distribution réelle :
+    // écart médian ~10, max ~32) : 60-40 ou plus = Modéré, 55-45 = Élevé.
+    if (scoreGap >= 20) risk = { label: 'Modéré', note: 6 };
+    else if (scoreGap >= 10) risk = { label: 'Élevé', note: 8 };
     else risk = { label: 'Très élevé', note: 9 };
   }
 
@@ -170,7 +186,8 @@ export interface HotMatch {
 }
 
 /**
- * Matchs en feu : écart de score de 40 ou plus et match noté,
+ * Matchs en feu : écart de score de 25 ou plus (environ 62-38, rare sur
+ * le score proportionnel) et match noté,
  * 3 maximum, les plus gros écarts, matchs à venir seulement.
  */
 export function hotMatches(meta: DataMeta, matches: Match[], teams: Team[], now = Date.now()): HotMatch[] {
@@ -181,7 +198,7 @@ export function hotMatches(meta: DataMeta, matches: Match[], teams: Team[], now 
       const home = byId.get(match.homeId), away = byId.get(match.awayId);
       if (!home || !away) return [];
       const analysis = analyseMatch(meta, home, away, now);
-      if (analysis.risk === null || analysis.scoreGap === null || analysis.scoreGap < 40) return [];
+      if (analysis.risk === null || analysis.scoreGap === null || analysis.scoreGap < 25) return [];
       return [{ match, home, away, analysis }];
     })
     .sort((x, y) => (y.analysis.scoreGap! - x.analysis.scoreGap!)
