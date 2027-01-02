@@ -11,7 +11,7 @@ export interface Page {
 }
 
 const glass =
-  'border border-white/15 bg-white/[0.07] ' +
+  'border border-white/12 bg-black/45 ' +
   'shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]';
 
 interface Props {
@@ -75,9 +75,9 @@ export default function IosShell({ pages, activeIndex, onPageChange }: Props) {
           <section
             key={p.id}
             aria-label={p.title}
-            className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)]"
+            className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+7.5rem)] pt-[calc(env(safe-area-inset-top)+1rem)]"
           >
-            <h1 className="mb-3 text-[32px] font-bold leading-none tracking-[-0.03em]">{p.title}</h1>
+            <h1 className="mb-3 text-[30px] font-bold leading-none tracking-[-0.03em]">{p.title}</h1>
             {p.content}
           </section>
         ))}

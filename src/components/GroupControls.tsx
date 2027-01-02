@@ -62,9 +62,9 @@ export function GroupHeader({ label, detail, count, open, onToggle }: {
 }) {
   return (
     <button type="button" onClick={onToggle} aria-expanded={open}
-      className="presse flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl px-2 py-2 text-left">
+      className="presse flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl px-1 py-1.5 text-left">
       <span className="min-w-0">
-        <span className="block truncate text-[17px] font-bold leading-tight">{label}</span>
+        <span className="block truncate text-[16px] font-bold leading-tight tracking-[-0.01em]">{label}</span>
         {detail && <span className="block text-[13px] text-white/50">{detail}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-2">

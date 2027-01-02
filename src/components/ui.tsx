@@ -10,7 +10,7 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
     ? meta.updatedAt
     : date.toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+    <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium leading-tight"
       style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" /> Source : {meta.source} · Mis à jour le {label}
     </span>
@@ -20,8 +20,8 @@ export function DataBadge({ meta }: { meta: DataMeta }) {
 /** Badge des matchs en feu : écart de score marqué, match noté. */
 export function FeuBadge() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold text-white"
-      style={{ background: 'linear-gradient(90deg, #ff9500, #ff3b30)' }}>
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+      style={{ background: 'rgba(255,149,0,.16)', color: '#ffb340', border: '1px solid rgba(255,149,0,.45)' }}>
       🔥 Écart marqué
     </span>
   );

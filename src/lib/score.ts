@@ -23,7 +23,7 @@ export interface Gap {
 
 /** Couleur de la note de risque : jamais « sûr », le vert reste un risque modéré. */
 export function riskColor(risk: RiskNote | null): string {
-  if (!risk) return 'var(--muted)';
+  if (!risk) return '#a1a1aa';
   return risk.label === 'Modéré' ? '#34d399' : risk.label === 'Élevé' ? '#facc15' : '#f87171';
 }
 
