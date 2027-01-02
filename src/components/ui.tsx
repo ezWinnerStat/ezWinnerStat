@@ -1,5 +1,5 @@
 // Composants partagés, réutilisables sur tous les écrans.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { DataMeta, Result, Team } from '../types';
 import { IconStar } from './icons';
 
@@ -39,13 +39,14 @@ export function FormDots({ results }: { results: Result[] }) {
 }
 
 export function StarButton({ active, onToggle, label }: { active: boolean; onToggle: () => void; label: string }) {
+  const [bounces, setBounces] = useState(0);
   return (
     <button type="button" aria-label={label} aria-pressed={active}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBounces((n) => n + 1); onToggle(); }}
       onKeyDown={(e) => e.stopPropagation()}
       className="tap inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       style={{ background: active ? 'var(--accent-soft)' : 'var(--glass)', color: active ? 'var(--accent)' : 'var(--muted)', border: '1px solid var(--border)' }}>
-      <IconStar size={21} filled={active} />
+      <span key={bounces} className={bounces ? 'etoile-rebond' : undefined}><IconStar size={21} filled={active} /></span>
     </button>
   );
 }

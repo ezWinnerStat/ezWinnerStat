@@ -1,5 +1,5 @@
 // Écran Accueil : recherche + matchs à venir.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
 import { IconSearch } from '../components/icons';
@@ -47,10 +47,10 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">
-        {visible.map((m) => {
+        {visible.map((m, i) => {
           const home = byId.get(m.homeId)!, away = byId.get(m.awayId)!;
           return (
-            <article key={m.id} className="glass tap min-w-0 cursor-pointer overflow-hidden p-4" onClick={() => go(`#/match/${m.id}`)}
+            <article key={m.id} className="glass tap carte-entree min-w-0 cursor-pointer overflow-hidden p-4" style={{ '--entree-index': Math.min(i, 5) } as CSSProperties} onClick={() => go(`#/match/${m.id}`)}
               role="button" tabIndex={0} aria-label={`Analyser ${home.name} contre ${away.name}`}
               onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) go(`#/match/${m.id}`); }}>
               <div className="mb-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--muted)' }}>

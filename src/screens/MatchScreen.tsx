@@ -1,6 +1,6 @@
 // Écran Match : comparaison des 2 équipes sur les 10 stats de Dawells.
 // Barres comparatives, définitions en une ligne, contexte, indication honnête.
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { STAT_DEFS, type StatDef } from '../data/statDefs';
 import { DataAlert, DataBadge, FormDots, StarButton, TeamBadge, fmt, formatKickoff } from '../components/ui';
@@ -31,6 +31,17 @@ function betterSide(def: StatDef, a: number | null, b: number | null): 0 | 1 | -
 
 export default function MatchScreen({ meta, match, home, away, favorites, toggleFavorite, go }: Props) {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
+  // Retour : glissement vers la droite (--normal), puis navigation.
+  // Animations réduites : navigation immédiate, aucun déplacement.
+  const back = () => {
+    if (leaving) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { go('#/'); return; }
+    setLeaving(true);
+    leaveTimer.current = window.setTimeout(() => go('#/'), 250);
+  };
   const shareMatch = async () => {
     const url = window.location.href;
     const text = `${home.name} – ${away.name} (${match.league}, ${formatKickoff(match.kickoff)}) : analyse ezWinnerStat, tendances seulement, aucune promesse de vainqueur.`;
@@ -88,9 +99,9 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
   };
 
   return (
-    <div className="screen-in">
+    <div key={match.id} className={leaving ? 'match-sortie' : 'match-entree'}>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <button type="button" onClick={() => go('#/')} className="tap flex min-h-[44px] items-center gap-2 font-bold" style={{ color: 'var(--accent)' }}><IconArrowLeft size={20} /> Matchs</button>
+        <button type="button" onClick={back} className="tap flex min-h-[44px] items-center gap-2 font-bold" style={{ color: 'var(--accent)' }}><IconArrowLeft size={20} /> Matchs</button>
         <button type="button" onClick={shareMatch} className="glass tap flex min-h-[44px] items-center gap-2 px-4 font-bold">
           <IconShare size={19} /> Partager
         </button>
@@ -106,7 +117,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
       </div>
 
       <DataAlert meta={meta} teams={[home, away]} />
-      <div className="glass glass-blur mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-4">
+      <div className="glass glass-blur carte-entree mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-4" style={{ '--entree-index': 0 } as CSSProperties}>
         {[home, away].map((t, i) => (
           <div key={t.id} className={`flex flex-col items-center gap-2 text-center ${i === 1 ? 'order-3' : ''}`}>
             <TeamBadge team={t} size={52} />
@@ -119,7 +130,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         <span className="order-2 pt-4 text-sm font-extrabold tracking-[0.16em]" style={{ color: 'var(--faint)' }}>VS</span>
       </div>
 
-      <div className="glass mt-3 p-4" role="note">
+      <div className="glass carte-entree mt-3 p-4" role="note" style={{ '--entree-index': 1 } as CSSProperties}>
         <p className="flex items-center gap-2 font-bold"><IconCompass size={20} /> Indication, pas une promesse</p>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
           {compared === 0
@@ -131,7 +142,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         </p>
       </div>
 
-      <section className="glass mt-3 p-4" aria-labelledby="plus-gros-ecarts">
+      <section className="glass carte-entree mt-3 p-4" aria-labelledby="plus-gros-ecarts" style={{ '--entree-index': 2 } as CSSProperties}>
         <h2 id="plus-gros-ecarts" className="font-bold">Les 3 plus gros écarts</h2>
         {biggestGaps.length > 0 ? (
           <ul className="mt-2 space-y-2 text-sm leading-relaxed" style={{ color: 'var(--muted)' }}>
@@ -157,7 +168,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
         {' '}{away.name} {away.sampleMatches ?? away.form.length} match{(away.sampleMatches ?? away.form.length) > 1 ? 's' : ''} (5 maximum).
       </p>
       <h2 className="mb-3 mt-6 text-lg font-bold">Les 10 stats, par priorité</h2>
-      <div className="glass divide-y p-2" style={{ borderColor: 'var(--border)' }}>
+      <div className="glass carte-entree divide-y p-2" style={{ borderColor: 'var(--border)', '--entree-index': 3 } as CSSProperties}>
         {groups.map((rank) => (
           <section key={rank} className="py-1" style={{ borderColor: 'var(--border)' }}>
             <p className="px-2 pt-2 text-xs font-bold" style={{ color: 'var(--muted)' }}>Priorité {rank}</p>
@@ -185,7 +196,7 @@ export default function MatchScreen({ meta, match, home, away, favorites, toggle
               ) : (
                 <div className="mt-2 flex gap-1" aria-hidden>
                   <div className="flex h-2 flex-1 justify-end overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
-                    <div className="bar-fill h-full rounded-full" style={{ width: `${sa}%`, background: side === 0 ? 'var(--accent)' : 'var(--draw)' }} />
+                    <div className="bar-fill bar-fill--gauche h-full rounded-full" style={{ width: `${sa}%`, marginLeft: 'auto', background: side === 0 ? 'var(--accent)' : 'var(--draw)' }} />
                   </div>
                   <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: 'var(--track)' }}>
                     <div className="bar-fill h-full rounded-full" style={{ width: `${sb}%`, background: side === 1 ? 'var(--accent)' : 'var(--draw)' }} />

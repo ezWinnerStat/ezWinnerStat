@@ -140,9 +140,9 @@ export default function App() {
 
   const navButton = (tab: (typeof TABS)[number], vertical: boolean) => (
     <button key={tab.hash} type="button" onClick={() => go(tab.hash)} aria-current={activeTab === tab.hash ? 'page' : undefined}
-      className={`tap flex items-center gap-2 rounded-2xl px-4 py-2.5 font-bold ${vertical ? 'w-full' : 'flex-1 flex-col gap-0.5 py-2 text-xs'}`}
+      className={`tap relative z-10 flex items-center gap-2 rounded-2xl px-4 py-2.5 font-bold ${vertical ? 'w-full' : 'flex-1 flex-col gap-0.5 py-2 text-xs'}`}
       style={activeTab === tab.hash
-        ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
+        ? { background: vertical ? 'var(--accent-soft)' : 'transparent', color: 'var(--accent)' }
         : { color: 'var(--muted)' }}>
       <span aria-hidden className="flex h-6 items-center">{tab.icon}</span>{tab.label}
     </button>
@@ -235,6 +235,12 @@ export default function App() {
 
       {/* Mobile : barre d'onglets en bas, effet verre */}
       <nav className="glass glass-strong glass-blur fixed inset-x-3 bottom-3 z-10 flex gap-1 p-1.5 md:hidden" aria-label="Navigation principale">
+        <span aria-hidden className="onglet-indicateur pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 rounded-2xl"
+          style={{
+            width: 'calc((100% - 0.75rem - 0.75rem) / 4)',
+            transform: `translateX(calc(${Math.max(0, TABS.findIndex((t) => t.hash === activeTab)) * 100}% + ${Math.max(0, TABS.findIndex((t) => t.hash === activeTab)) * 0.25}rem))`,
+            background: 'var(--accent-soft)',
+          }} />
         {TABS.map((t) => navButton(t, false))}
       </nav>
     </div>
