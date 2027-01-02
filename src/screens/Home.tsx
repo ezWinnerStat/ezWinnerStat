@@ -2,7 +2,9 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import type { DataMeta, Match, Team } from '../types';
 import { DataBadge, FeuBadge, FormDots, StarButton, TeamBadge, formatKickoff } from '../components/ui';
-import { hotMatches } from '../lib/score';
+import { analyseMatch, hotMatches } from '../lib/score';
+import { groupMatches } from '../lib/grouping';
+import { GroupControls, GroupHeader, useGroupPrefs } from '../components/GroupControls';
 import { IconSearch } from '../components/icons';
 
 interface Props {
@@ -16,14 +18,25 @@ interface Props {
 
 export default function Home({ meta, teams, matches, favorites, toggleFavorite, go }: Props) {
   const [query, setQuery] = useState('');
+  const groupPrefs = useGroupPrefs();
+  const [closed, setClosed] = useState<Set<string>>(new Set());
   const byId = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const hotIds = useMemo(() => new Set(hotMatches(meta, matches, teams).map((h) => h.match.id)), [meta, matches, teams]);
   const q = query.trim().toLowerCase();
-  const visible = [...matches].sort((a, b) => Number(favorites.includes(b.homeId) || favorites.includes(b.awayId)) - Number(favorites.includes(a.homeId) || favorites.includes(a.awayId))).filter((m) => {
+  const visible = matches.filter((m) => {
     if (!q) return true;
     const home = byId.get(m.homeId), away = byId.get(m.awayId);
     return [home?.name, away?.name, m.league].some((s) => s?.toLowerCase().includes(q));
   });
+  const groups = groupMatches(visible.map((m) => {
+    const home = byId.get(m.homeId), away = byId.get(m.awayId);
+    return {
+      match: m,
+      favorite: favorites.includes(m.homeId) || favorites.includes(m.awayId),
+      hot: hotIds.has(m.id),
+      gap: home && away ? analyseMatch(meta, home, away).scoreGap : null,
+    };
+  }), groupPrefs.mode, groupPrefs.sort);
 
   return (
     <div className="screen-in">
@@ -43,13 +56,22 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
       </label>
 
       <h2 className="mb-3 mt-6 text-lg font-bold">Matchs à venir</h2>
+      <GroupControls {...groupPrefs} />
       {visible.length === 0 && (
         <div className="glass p-5 text-center" style={{ color: 'var(--muted)' }}>
           Aucun match pour « {query} ». Essaie un autre nom d’équipe.
         </div>
       )}
-      <div className="grid gap-3 md:grid-cols-2">
-        {visible.map((m, i) => {
+      <div className="space-y-6">
+        {groups.map((group) => {
+          const open = !closed.has(group.key);
+          return (
+            <section key={group.key} aria-label={group.label}>
+              <GroupHeader label={group.label} detail={group.detail} count={group.items.length} open={open}
+                onToggle={() => setClosed((prev) => { const n = new Set(prev); if (n.has(group.key)) n.delete(group.key); else n.add(group.key); return n; })} />
+              {open && (
+              <div className="mt-1 grid gap-3 md:grid-cols-2">
+        {group.items.map(({ match: m }, i) => {
           const home = byId.get(m.homeId)!, away = byId.get(m.awayId)!;
           return (
             <article key={m.id} className={`glass tap carte-entree min-w-0 cursor-pointer p-4 ${hotIds.has(m.id) ? 'feu' : 'overflow-hidden'}`} style={{ '--entree-index': Math.min(i, 5), ...(hotIds.has(m.id) ? { background: 'var(--bg)' } : {}) } as CSSProperties} onClick={() => go(`#/match/${m.id}`)}
@@ -70,6 +92,11 @@ export default function Home({ meta, teams, matches, favorites, toggleFavorite, 
               ))}
               <p className="mt-2 text-sm font-semibold" style={{ color: 'var(--accent)' }}>Comparer les 10 stats →</p>
             </article>
+          );
+        })}
+              </div>
+              )}
+            </section>
           );
         })}
       </div>
